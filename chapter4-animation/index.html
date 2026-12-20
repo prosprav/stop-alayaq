@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Первые духовные камни</title>
+<meta name="claude:search" content="Анимированная история по главе 4 «Первые духовные камни»: юный ученик секты учится удерживать Ци, достигает первого уровня Собирания Ци, получает восемь духовных камней и впервые поднимает нож силой мысли. Двенадцать нарисованных сцен в стиле туши с субтитрами, паузой и переходом между сценами. Похоже на анимированный комикс или иллюстрированную визуальную новеллу в жанре сянься.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Golos+Text:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&text=%E8%97%8F%E7%B6%93%E9%96%A3&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c1613;--ink:#e9efe9;--mut:#9fb3aa;--jade:#6fe0b8;--red:#e5533d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:18px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header p{margin:0;color:var(--jade);font-weight:600}
+h1{margin:0;font:700 clamp(28px,4.4vw,48px)/1.05 Philosopher,serif}
+.stage{margin-top:14px;aspect-ratio:16/9;max-height:72vh;width:100%;background:#000;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.bar{height:4px;background:#1f2e29;margin-top:8px;border-radius:2px;overflow:hidden}
+#pr{height:100%;width:0;background:var(--jade)}
+#cap{font:400 clamp(18px,2.3vw,23px)/1.4 Philosopher,serif;min-height:3.2em;margin:14px 0 6px;max-width:62ch;transition:opacity .35s}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px "Golos Text",sans-serif;min-height:44px;min-width:44px;padding:0 16px;border:1px solid #2d4039;border-radius:6px;background:#15231f;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--jade)}
+button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+nav{display:flex;gap:8px;padding:14px 0 28px;overflow-x:auto}
+nav button{flex:none;font-weight:400;font-size:14px}
+nav button[aria-current=true]{background:var(--red);border-color:var(--red);color:#fff}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><p>Глава 4</p><h1>Первые духовные камни</h1></header>
+<main>
+<div class="stage"><canvas id="c" role="img" aria-label="Анимация по главе «Первые духовные камни»"></canvas></div>
+<div class="bar"><div id="pr"></div></div>
+<p id="cap" aria-live="polite"></p>
+<div class="ctl"><button id="pv" aria-label="Предыдущая сцена">‹</button><button id="pl">Пауза</button><button id="nx" aria-label="Следующая сцена">›</button><small>Стрелки ← → и пробел тоже работают</small></div>
+<nav id="ch" aria-label="Сцены"></nav>
+</main>
+<script>
+{
+const W=1000,H=562,cv=document.getElementById('c'),x=cv.getContext('2d');
+const R=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const P=Math.PI;
+
+function grad(top,bot,y0=0,y1=H){const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,top);g.addColorStop(1,bot);x.fillStyle=g;x.fillRect(0,y0,W,y1-y0)}
+function glow(cx,cy,r,c,a=1){if(r<=0||a<=0)return;const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
+function hills(y,amp,col,s){x.fillStyle=col;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W;i+=10)x.lineTo(i,y-amp*(Math.sin(i/130+s)*.6+Math.sin(i/57+s*2)*.3+Math.sin(i/23+s*3)*.1));x.lineTo(W,H);x.fill()}
+function pine(px,py,s,col){x.fillStyle=col;x.beginPath();x.moveTo(px-6*s,py);x.lineTo(px-3*s,py-130*s);x.lineTo(px+3*s,py-130*s);x.lineTo(px+6*s,py);x.fill();for(let k=0;k<5;k++){x.beginPath();x.ellipse(px+(k%2?14:-14)*s,py-50*s-k*22*s,(64-k*11)*s,10*s,(k%2?.08:-.08),0,7);x.fill()}}
+function txt(t,px,py,size,col,font='Philosopher',w=700,al='center'){x.font=`${w} ${size}px ${font},serif`;x.fillStyle=col;x.textAlign=al;x.textBaseline='middle';x.fillText(t,px,py)}
+
+// person: seated (default) or standing; seated head at y-74, chest y-45, dantian y-22
+function person(px,py,s,o={}){const robe=o.robe||'#efece4',sk='#e7c6a2',hair='#1b1714';x.save();x.translate(px,py);x.scale(s,s);x.fillStyle=robe;
+ let hy;
+ if(o.stand){x.beginPath();x.moveTo(-22,0);x.lineTo(22,0);x.lineTo(14,-78);x.lineTo(-14,-78);x.fill();x.fillStyle=o.belt||'#7aa596';x.fillRect(-15,-50,30,5);hy=-92}
+ else{x.beginPath();x.ellipse(0,-6,36,11,0,0,7);x.fill();x.beginPath();x.moveTo(-24,-6);x.lineTo(24,-6);x.lineTo(14,-60);x.lineTo(-14,-60);x.fill();x.fillStyle=o.belt||'#7aa596';x.fillRect(-17,-32,34,4);x.fillStyle=sk;x.beginPath();x.ellipse(0,-15,9,5,0,0,7);x.fill();hy=-74}
+ x.fillStyle=o.back?hair:sk;x.beginPath();x.arc(0,hy,13,0,7);x.fill();
+ x.fillStyle=hair;x.beginPath();x.arc(0,hy-3,13.5,P,0);x.fill();x.beginPath();x.arc(0,hy-18,5,0,7);x.fill();
+ if(o.beard){x.fillStyle='#f2f2ee';x.beginPath();x.moveTo(-7,hy+6);x.lineTo(7,hy+6);x.lineTo(0,hy+30);x.fill();x.fillRect(-4,hy-20,8,3)}
+ if(o.eyes===false){}else if(!o.back){x.strokeStyle=hair;x.lineWidth=1.4;x.beginPath();x.moveTo(-7,hy+1);x.lineTo(-2,hy+1);x.moveTo(2,hy+1);x.lineTo(7,hy+1);x.stroke()}
+ x.restore()}
+
+// qi particles flowing into (tx,ty); leak = share that drifts away again
+function qi(tx,ty,t,n,sp,leak,c='190,255,225',sz=2.4){x.globalCompositeOperation='lighter';for(let i=0;i<n;i++){const p=1.8+R(i)*1.6,ph=(t/p+R(i+9))%1,a=R(i+3)*6.283,d=sp*(.5+R(i+5)*.7);let px,py;
+ if(ph<.6){const k=ease(ph/.6);px=lerp(tx+Math.cos(a)*d,tx,k);py=lerp(ty+Math.sin(a)*d,ty,k)}
+ else{const k=(ph-.6)/.4,b=a+2+R(i+11)*2,o=R(i+7)<leak?d*.9*k:0;px=tx+Math.cos(b)*o;py=ty+Math.sin(b)*o}
+ const al=Math.sin(ph*P)*.9;glow(px,py,sz*4,c,al*.35);x.fillStyle=`rgba(${c},${al})`;x.beginPath();x.arc(px,py,sz,0,7);x.fill()}
+ x.globalCompositeOperation='source-over'}
+
+function stone(px,py,r,h){x.globalCompositeOperation='lighter';glow(px,py,r*2.6,'140,255,210',.35);x.globalCompositeOperation='source-over';x.beginPath();for(let i=0;i<7;i++){const a=i/7*6.283,rr=r*(.8+R(i+h*7)*.35);x[i?'lineTo':'moveTo'](px+Math.cos(a)*rr,py+Math.sin(a)*rr)}const g=x.createLinearGradient(px-r,py-r,px+r,py+r);g.addColorStop(0,`hsl(${150+h*6},70%,82%)`);g.addColorStop(1,`hsl(${160+h*6},55%,38%)`);x.fillStyle=g;x.fill();x.fillStyle='rgba(255,255,255,.7)';x.beginPath();x.ellipse(px-r*.3,py-r*.35,r*.25,r*.12,-.6,0,7);x.fill()}
+
+function knife(cx,cy,a,tip){x.save();x.translate(cx,cy);x.rotate(a);if(tip)x.translate(-84,0);x.fillStyle='#d5dcde';x.beginPath();x.moveTo(0,-4);x.lineTo(70,-3);x.lineTo(84,1);x.lineTo(0,5);x.fill();x.fillStyle='#5a3a24';x.fillRect(-36,-5,36,10);x.fillStyle='#b9975b';x.fillRect(-4,-8,5,16);x.restore()}
+function boot(bx,by){x.fillStyle='#2e2219';x.fillRect(bx-13,by-58,28,54);x.beginPath();x.ellipse(bx+10,by-6,30,9,0,0,7);x.fill()}
+function roof(cx,y,w,h,col){x.fillStyle=col;x.beginPath();x.moveTo(cx-w/2-26,y-14);x.quadraticCurveTo(cx-w/2+10,y,cx-w/2+40,y-h);x.lineTo(cx+w/2-40,y-h);x.quadraticCurveTo(cx+w/2-10,y,cx+w/2+26,y-14);x.lineTo(cx+w/2,y+4);x.lineTo(cx-w/2,y+4);x.fill()}
+function steam(px,py,t){x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;for(let k=0;k<2;k++){x.beginPath();for(let j=0;j<12;j++){const yy=py-j*3,xx=px+(k*8-4)+Math.sin(j*.6+t*4+k)*3;x[j?'lineTo':'moveTo'](xx,yy)}x.stroke()}}
+function windowNight(x0,y0,w,h,t,rain){x.save();x.beginPath();x.rect(x0,y0,w,h);x.clip();grad('#0b1830','#203a4a',y0,y0+h);glow(x0+w*.7,y0+h*.3,70,'240,240,210',.5);x.fillStyle='#f4f0dc';x.beginPath();x.arc(x0+w*.7,y0+h*.3,18,0,7);x.fill();
+ x.save();x.translate(x0,y0+h*.55);x.scale(w/W,.4);hills(120,60,'#0a1420',2);x.restore();
+ if(rain){x.strokeStyle='rgba(180,210,230,.35)';x.lineWidth=1.5;for(let i=0;i<14;i++){const rx=x0+R(i+40)*w,ry=y0+((t*30*(.5+R(i))+R(i+50)*h)%h);x.beginPath();x.moveTo(rx,ry);x.lineTo(rx,ry+10);x.stroke()}}
+ x.restore();x.strokeStyle='#3a2a1e';x.lineWidth=8;x.strokeRect(x0,y0,w,h);x.lineWidth=4;x.beginPath();x.moveTo(x0+w/2,y0);x.lineTo(x0+w/2,y0+h);x.moveTo(x0,y0+h/2);x.lineTo(x0+w,y0+h/2);x.stroke()}
+
+const S=[
+{n:'Пролог',d:5,bg:'#0c1613',c:[[0,'Глава 4. Первые духовные камни']],f(t){
+ grad('#0c1613','#16302a');glow(500,250,260,'111,224,184',.12);
+ for(let i=0;i<8;i++){const a=t*.35+i/8*6.283;stone(500+Math.cos(a)*190,250+Math.sin(a)*70,12,i)}
+ qi(500,250,t,30,220,.9);
+ const k=ease(cl(t/1.5));txt('Глава 4',500,215,26,`rgba(111,224,184,${k})`,'Golos Text',600);txt('Первые духовные камни',500,262,48,`rgba(233,239,233,${k})`)}},
+
+{n:'Роща у ручья',d:9,bg:'#20352f',c:[[0,'Утро. Хорошие места у ручья уже заняты — Сюй Чжао садится на выступивший корень старой сосны.'],[4.5,'Тонкая струйка Ци входит в грудь… и рассеивается, не дойдя до нижней части живота.']],f(t){
+ grad('#3b5f63','#f2c48d',0,440);glow(720,330,240,'255,225,170',.6);
+ hills(320,50,'#6a8c84',1);hills(390,40,'#3f5e57',4);x.fillStyle='#20352f';x.fillRect(0,430,W,H-430);
+ x.fillStyle='#5f8f95';x.fillRect(0,478,W,34);x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=2;for(let i=0;i<9;i++){const sx=((i*130+t*60)%1100)-50;x.beginPath();x.moveTo(sx,488+(i%3)*8);x.lineTo(sx+40,488+(i%3)*8);x.stroke()}
+ x.fillStyle='#6b7470';x.beginPath();x.ellipse(160,448,70,14,0,0,7);x.fill();person(160,442,.8);person(290,455,.7);person(370,458,.65);
+ x.fillStyle='#4b3a2c';x.fillRect(330,452,14,6);
+ pine(790,470,2.4,'#162722');x.strokeStyle='#162722';x.lineWidth=14;x.beginPath();x.moveTo(790,468);x.quadraticCurveTo(730,446,680,470);x.stroke();
+ person(715,452,.95);qi(715,452-45*.95,t,42,160,t<4.5?.5:.85)}},
+
+{n:'Чан с отверстием',d:8,bg:'#1a2a26',c:[[0,'«Представьте чан, в который наливают воду. Пока в его дне есть отверстие, наполнить его не удастся».'],[4.5,'Первый уровень Собирания Ци — внутренний источник, который удерживает энергию даже во сне.']],f(t){
+ grad('#14221f','#24372f');glow(500,330,300,'111,224,184',.08);
+ const v=[[390,240],[610,240],[585,470],[415,470]],seal=t>4.5,lv=seal?lerp(.1,.72,ease(cl((t-4.5)/3))):.1+.03*Math.sin(t*3),wy=470-lv*230;
+ x.fillStyle='#7fd1c0';x.fillRect(495,60,10,wy-60);
+ x.save();x.beginPath();v.forEach((p,i)=>x[i?'lineTo':'moveTo'](...p));x.clip();x.fillStyle='#3f9a8a';x.beginPath();x.moveTo(380,wy);for(let i=380;i<=620;i+=10)x.lineTo(i,wy+Math.sin(i/14+t*5)*3);x.lineTo(620,480);x.lineTo(380,480);x.fill();x.restore();
+ x.strokeStyle='#8a6a4a';x.lineWidth=10;x.beginPath();v.forEach((p,i)=>x[i?'lineTo':'moveTo'](...p));x.closePath();x.stroke();x.lineWidth=6;for(const yy of[300,420]){x.beginPath();x.moveTo(lerp(390,415,(yy-240)/230)-4,yy);x.lineTo(lerp(610,585,(yy-240)/230)+4,yy);x.stroke()}
+ if(!seal){x.fillStyle='#7fd1c0';for(let k=0;k<4;k++){const dy=(t*160+k*30)%110;x.globalAlpha=1-dy/110;x.beginPath();x.ellipse(500,478+dy,3,5,0,0,7);x.fill()}x.globalAlpha=1;x.fillStyle='#0a1210';x.beginPath();x.arc(500,470,6,0,7);x.fill()}
+ else{x.globalCompositeOperation='lighter';glow(500,470,40,'111,224,184',.7*cl(t-4.5));x.globalCompositeOperation='source-over'}
+ x.fillStyle='#2b201a';x.fillRect(0,482,W,H)}},
+
+{n:'Чашка чая',d:8,bg:'#22302b',c:[[0,'Старейшина Ду держит чашку на раскрытой ладони — и она поднимается в воздух.'],[4.5,'«Когда появится собственная духовная сила, вы сможете направлять её в окружающие предметы».']],f(t){
+ grad('#22302b','#33433b',0,450);x.fillStyle='#e8d9b8';x.globalAlpha=.15;for(let i=0;i<5;i++)x.fillRect(300+i*84,90,60,220);x.globalAlpha=1;
+ x.fillStyle='#7a2a22';x.fillRect(100,40,40,410);x.fillRect(860,40,40,410);x.fillStyle='#3a2c22';x.fillRect(0,450,W,H);x.fillStyle='#2a1f18';x.fillRect(0,30,W,24);
+ person(480,450,1.5,{stand:1,robe:'#cfd8d3',beard:1});
+ const hx=600,hy=322;x.strokeStyle='#cfd8d3';x.lineWidth=14;x.lineCap='round';x.beginPath();x.moveTo(498,450-70*1.5);x.lineTo(hx-8,hy+6);x.stroke();x.fillStyle='#e7c6a2';x.beginPath();x.ellipse(hx,hy,16,6,0,0,7);x.fill();
+ let cx=hx,cy=hy-12;
+ if(t>1&&t<2.5){cy=lerp(hy-12,hy-70,ease((t-1)/1.5))}
+ else if(t>=2.5&&t<6.2){const a=(t-2.5)*1.9-P/2;cx=hx+Math.cos(a)*70;cy=hy-40+Math.sin(a)*26-30*Math.cos((t-2.5)/3.7*P/2)}
+ else if(t>=6.2){cy=lerp(hy-40,hy-12,ease(cl((t-6.2)/1.2)))}
+ x.globalCompositeOperation='lighter';glow(cx,cy,50,'111,224,184',t>1&&t<7.4?.45:0);x.globalCompositeOperation='source-over';
+ x.fillStyle='#f3f1ea';x.beginPath();x.moveTo(cx-14,cy-12);x.lineTo(cx+14,cy-12);x.lineTo(cx+9,cy+8);x.lineTo(cx-9,cy+8);x.fill();x.fillStyle='#4fb596';x.fillRect(cx-12,cy-6,24,3);steam(cx,cy-14,t)}},
+
+{n:'Совет старейшины',d:9,bg:'#14201d',c:[[0,'Сюй Чжао слишком старается: стоит Ци начать рассеиваться, он напрягается — и она уходит ещё быстрее.'],[4.5,'«Не пытайся сразу направить всю Ци в одну точку. Лучше удержать малую часть и постепенно накопить остальное».']],f(t){
+ grad('#14201d','#1d2f2a');const calm=t>4.5,sh=calm?0:Math.sin(t*45)*2,s=3.4,px=500+sh,py=540,dy=py-22*s;
+ if(calm){x.globalCompositeOperation='lighter';glow(px,dy,lerp(10,110,ease(cl((t-4.5)/4))),'255,190,120',.75);x.globalCompositeOperation='source-over'}
+ person(px,py,s);
+ if(calm){x.globalCompositeOperation='lighter';glow(px,dy,lerp(4,30,ease(cl((t-4.5)/4))),'255,215,160',.9);x.globalCompositeOperation='source-over'}
+ qi(px,calm?dy:py-45*s,t,calm?36:50,calm?230:200,calm?.15:.9,calm?'190,255,225':'255,170,150',3)}},
+
+{n:'Доска имён',d:8,bg:'#cfdcd6',c:[[0,'На девятый день семь новичков достигли первого уровня. Первым по-прежнему значится Хань Шэн.'],[5,'«Возможно, мне тоже стоило немного поспать вместо того, чтобы целыми днями сидеть на камне».']],f(t){
+ grad('#9fc3c0','#e8efe9',0,470);hills(380,40,'#8fb0a6',2);x.fillStyle='#b9c7a8';x.fillRect(0,460,W,H);
+ x.fillStyle='#4a3322';x.fillRect(350,120,14,350);x.fillRect(636,120,14,350);x.fillStyle='#6b4a32';x.fillRect(330,90,340,290);x.fillStyle='#8a6446';x.fillRect(342,102,316,266);
+ txt('Первый уровень Собирания Ци',500,128,19,'#2a1a10');
+ for(let i=0;i<7;i++){const k=cl((t-.5-i*.55)/.4);if(!k)continue;const yy=165+i*29;x.globalAlpha=k;
+  if(!i)txt('Хань Шэн',372,yy,21,'#1b1209','Philosopher',700,'left');
+  else{x.strokeStyle='#1b1209';x.lineWidth=3;x.beginPath();for(let j=0;j<=12;j++)x.lineTo(372+j*(9+R(i)*4),yy+Math.sin(j*1.7+i)*4);x.stroke()}
+  x.globalAlpha=1}
+ person(560,540,1.6,{stand:1,back:1});person(250,520,1.1,{stand:1,back:1});person(770,525,1.2,{stand:1,back:1})}},
+
+{n:'Ночной прорыв',d:12,bg:'#0e1a22',c:[[0,'Он засыпает без руководства и просыпается глубокой ночью — отдохнувшим.'],[4,'Накопленная Ци приходит в движение и увлекает за собой новые струйки — круг за кругом.'],[8.5,'Духовная энергия оставалась внутри.']],f(t){
+ grad('#0e1a22','#14222b');windowNight(600,70,250,230,t,1);x.fillStyle='#1d1712';x.fillRect(0,470,W,H);
+ if(t<4){x.fillStyle='#3d2e22';x.fillRect(120,430,320,40);x.fillStyle='#d9d3c4';x.fillRect(130,410,70,22);x.fillStyle='#4e6274';x.beginPath();x.ellipse(310,425,120,26,0,P,0);x.fill();x.fillRect(190,425,240,8);x.fillStyle='#1b1714';x.beginPath();x.arc(178,410,13,0,7);x.fill();
+  for(let k=0;k<3;k++){const ph=(t*.6+k/3)%1;txt('z',200+ph*50,390-ph*80,16+ph*14,`rgba(200,220,230,${1-ph})`,'Golos Text',600)}}
+ else{const s=1.6,px=470,py=480,cy=py-40*s,dy=py-22*s,k=cl((t-4)/4.5),st=t>8.5;
+  x.globalCompositeOperation='lighter';glow(px,dy,30+k*60,'255,200,140',.3+k*.5);x.globalCompositeOperation='source-over';
+  person(px,py,s,{eyes:false});
+  if(!st)qi(px,dy,t,28,200,lerp(.7,.1,k));
+  x.globalCompositeOperation='lighter';const n=Math.round(4+k*34);for(let i=0;i<n;i++){const a=t*(1.4+k*1.6)+i/n*6.283,ex=px+Math.cos(a)*36*s,ey=cy+Math.sin(a)*40*s;glow(ex,ey,10,'190,255,225',.35+k*.3)}
+  x.globalCompositeOperation='source-over';if(st){x.strokeStyle=`rgba(190,255,225,${.4+.2*Math.sin(t*3)})`;x.lineWidth=2;x.beginPath();x.ellipse(px,cy,36*s,40*s,0,0,7);x.stroke()}}
+ const f=1-cl(Math.abs(t-4)/.45);if(f>0){x.fillStyle=`rgba(0,0,0,${f})`;x.fillRect(0,0,W,H)}}},
+
+{n:'Нефритовая пластина',d:8,bg:'#2c2119',c:[[0,'Проверка: ладонь на прохладный нефрит, Ци — к кончикам пальцев.'],[3,'Внутри пластины проступает мягкое беловатое сияние.'],[5.2,'«Первый уровень. Неплохо, уложился в десять дней».']],f(t){
+ grad('#2c2119','#3d2d21');x.fillStyle='#5a3f2a';x.beginPath();x.ellipse(500,430,440,120,0,0,7);x.fill();
+ x.fillStyle='#7fb8a0';x.beginPath();x.roundRect(400,330,200,110,10);x.fill();x.strokeStyle='#4f8a73';x.lineWidth=4;x.stroke();
+ const k=cl((t-2.2)/2.2);x.globalCompositeOperation='lighter';glow(500,385,40+k*180,'235,255,245',k*.85);x.globalCompositeOperation='source-over';
+ const a=ease(cl((t-.3)/1.2)),hy=lerp(620,390,a);x.fillStyle='#efece4';x.fillRect(470,hy+30,60,H);x.fillStyle='#e7c6a2';x.beginPath();x.ellipse(500,hy+10,34,24,0,0,7);x.fill();for(let i=0;i<4;i++){x.beginPath();x.ellipse(478+i*14,hy-18,6,16,0,0,7);x.fill()}
+ x.fillStyle='#e9e0cc';x.fillRect(690,340,150,100);x.strokeStyle='#8a7a5a';x.lineWidth=2;for(let i=0;i<5;i++){x.beginPath();x.moveTo(705,358+i*16);x.lineTo(705+cl((t-5.2)*2)*110,358+i*16);x.stroke()}}},
+
+{n:'Восемь камней',d:8,bg:'#1b1712',c:[[0,'Содержание и награда за прорыв — восемь духовных камней. Сюй Чжао пересчитывает каждый.'],[5.4,'Ещё десять дней назад он считал достойной суммой два ляна серебра.']],f(t){
+ grad('#1b1712','#2b241b');x.fillStyle='#4a3826';x.fillRect(0,420,W,H);
+ x.fillStyle='#a98b64';x.beginPath();x.moveTo(440,470);x.quadraticCurveTo(420,380,470,360);x.lineTo(530,360);x.quadraticCurveTo(580,380,560,470);x.fill();x.strokeStyle='#6b5338';x.lineWidth=5;x.beginPath();x.moveTo(468,370);x.lineTo(532,370);x.stroke();
+ let c=0;for(let i=0;i<8;i++){const k=ease(cl((t-.6-i*.55)/.5));if(!k)continue;c=i+1;const tx=255+i*70,ty=250;stone(lerp(500,tx,k),lerp(360,ty,k)-Math.sin(k*P)*90,20,i)}
+ if(c)txt(String(c),500,150,64,'#e9efe9');
+ if(t>5.4){x.globalAlpha=cl(t-5.4);txt('2 ляна',820,470,22,'#c9c4b8','Golos Text',600);x.fillStyle='#c9c4b8';x.beginPath();x.ellipse(800,500,22,8,0,0,7);x.ellipse(840,500,22,8,0,0,7);x.fill();x.globalAlpha=1}}},
+
+{n:'Павильон Писаний',d:9,bg:'#2a3b3a',c:[[0,'Павильон Писаний: три этажа тёмного дерева, старые сосны и золотые иероглифы над входом.'],[4.5,'Выбор сделан — Искусство Летающего Лезвия. Для начала подойдёт даже обычный железный нож.']],f(t){
+ grad('#2a3b3a','#9db3a4',0,470);const z=1+.12*ease(cl(t/9));x.save();x.translate(500,320);x.scale(z,z);x.translate(-500,-320);
+ hills(380,30,'#5f776d',3);x.fillStyle='#3d4a3a';x.fillRect(0,470,W,H);
+ pine(170,480,2.6,'#1c2b24');pine(830,480,2.6,'#1c2b24');
+ x.fillStyle='#3b2419';x.fillRect(340,360,320,110);x.fillRect(385,270,230,90);x.fillRect(425,195,150,75);
+ x.fillStyle='#e8c27a';for(const[y,a,b]of[[395,355,645],[295,400,600],[215,440,560]])for(let xx=a;xx<b;xx+=40)if(Math.abs(xx+12-500)>40){x.globalAlpha=.55+.25*Math.sin(t*2+xx);x.fillRect(xx,y,22,30)}x.globalAlpha=1;
+ x.fillStyle='#1d1410';x.fillRect(470,410,60,60);
+ roof(500,360,320,30,'#1d1410');roof(500,270,230,26,'#1d1410');roof(500,195,150,26,'#1d1410');
+ x.fillStyle='#c9a24a';x.fillRect(452,372,96,28);x.globalCompositeOperation='lighter';glow(500,386,90,'255,220,140',.25+.15*Math.sin(t*2));x.globalCompositeOperation='source-over';
+ txt('藏經閣',500,387,20,'#2a1a10','"Noto Serif TC"');x.restore();
+ if(t>4.5){const k=ease(cl((t-4.5)/1));x.fillStyle=`rgba(233,224,204,${k})`;x.fillRect(720,120,220,lerp(0,150,k));if(k>.8){txt('Искусство',830,165,20,'#2a1a10');txt('Летающего',830,192,20,'#2a1a10');txt('Лезвия',830,219,20,'#2a1a10');knife(800,250,0)}}}},
+
+{n:'Первый полёт ножа',d:10,bg:'#2a2420',c:[[0,'Полчаса попыток — и нож впервые сдвинулся… повернулся и свалился на пол, едва не вонзившись в сапог.'],[5,'Сапог убран подальше. Вторая попытка: рукоять приподнимается над столом — и с негромким стуком падает.']],f(t){
+ grad('#2a2420','#352d26');x.fillStyle='#1e1915';x.fillRect(0,500,W,H);
+ x.fillStyle='#6b4a32';x.fillRect(250,340,420,20);x.fillStyle='#4a3322';x.fillRect(270,360,16,140);x.fillRect(634,360,16,140);
+ x.fillStyle='#e9e0cc';x.fillRect(290,318,90,22);
+ if(t<5){boot(760,500);let kx=480,ky=334,a=0;
+  if(t>1&&t<1.6)kx+=Math.sin(t*60)*2;
+  if(t>=1.6&&t<3){const k=ease((t-1.6)/1.4);a=k*P*.3;kx=lerp(480,640,k)}
+  if(t>=3){const k=cl((t-3)/.55);a=P*.3+k*.9;kx=lerp(640,710,k);ky=lerp(334,488,k*k)}
+  if(t>1&&t<3.4){x.globalCompositeOperation='lighter';glow(kx,ky,50,'111,224,184',.4);x.globalCompositeOperation='source-over'}knife(kx,ky,a)}
+ else{boot(110,500);const u=t-5;let a=0;
+  if(u>1&&u<2.2)a=ease((u-1)/1.2)*.35;else if(u>=2.2&&u<4)a=.35+Math.sin(u*25)*.03;else if(u>=4)a=.35*(1-cl((u-4)/.25));
+  if(a>.01){x.globalCompositeOperation='lighter';glow(520,320,70,'111,224,184',.45);x.globalCompositeOperation='source-over'}
+  knife(564,335,a,1);if(u>4.25&&u<4.7){x.strokeStyle='rgba(255,255,255,.6)';x.lineWidth=2;for(let i=0;i<3;i++){x.beginPath();x.moveTo(450-i*12,320-i*6);x.lineTo(440-i*18,306-i*10);x.stroke()}}}
+ const f=1-cl(Math.abs(t-5)/.4);if(f>0){x.fillStyle=`rgba(0,0,0,${f})`;x.fillRect(0,0,W,H)}}},
+
+{n:'Завтра',d:9,bg:'#0d161c',c:[[0,'Завтра — Зал поручений. Теперь Сюй Чжао может сам зарабатывать камни.'],[4.5,'Восьми камней хватит на неплохой кинжал. До настоящего летающего меча — ещё далеко.']],f(t){
+ grad('#0d161c','#16232a');windowNight(250,50,500,330,t,0);
+ const a=t*.7,sx=500+Math.cos(a)*190,sy=190+Math.sin(a*2)*50,ang=Math.atan2(Math.cos(a*2)*100,-Math.sin(a)*190);
+ x.globalCompositeOperation='lighter';for(let i=1;i<14;i++){const b=a-i*.05;glow(500+Math.cos(b)*190,190+Math.sin(b*2)*50,12,'111,224,184',.4*(1-i/14))}x.globalCompositeOperation='source-over';
+ x.save();x.beginPath();x.rect(250,50,500,330);x.clip();x.globalAlpha=.85;knife(sx,sy,ang);x.globalAlpha=1;x.restore();
+ x.fillStyle='#3a2a1e';x.fillRect(230,380,540,16);for(let i=0;i<8;i++)stone(290+i*60,368,9,i);
+ x.fillStyle='#120e0b';x.fillRect(0,396,W,H);person(500,600,2.2,{stand:1,back:1});
+ if(t>7){const k=cl((t-7)/1);x.fillStyle=`rgba(12,22,19,${k*.7})`;x.fillRect(0,0,W,H);txt('Конец главы 4',500,260,44,`rgba(233,239,233,${k})`)}}}
+];
+
+const cap=document.getElementById('cap'),pr=document.getElementById('pr'),pl=document.getElementById('pl'),ch=document.getElementById('ch');
+ch.innerHTML=S.map((s,i)=>`<button data-i="${i}">${s.n}</button>`).join('');
+let si=0,st=0,last=performance.now(),play=!matchMedia('(prefers-reduced-motion: reduce)').matches,shown='';
+const total=S.reduce((a,s)=>a+s.d,0);
+function go(i){si=(i+S.length)%S.length;st=0;mark()}
+function mark(){ch.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',i===si));pl.textContent=play?'Пауза':'Смотреть'}
+function render(){
+ const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,cw=Math.round(r.width*d),chh=Math.round(r.height*d);
+ if(cv.width!==cw||cv.height!==chh){cv.width=cw;cv.height=chh}
+ const s=S[si],k=Math.min(cw/W,chh/H);x.setTransform(1,0,0,1,0,0);x.fillStyle=s.bg;x.fillRect(0,0,cw,chh);
+ x.setTransform(k,0,0,k,(cw-W*k)/2,(chh-H*k)/2);x.save();x.beginPath();x.rect(0,0,W,H);x.clip();s.f(st);x.restore();
+ const fa=Math.max(1-st/.5,1-(s.d-st)/.5,0);if(fa>0){x.fillStyle=`rgba(0,0,0,${fa})`;x.fillRect(0,0,W,H)}
+ let c='';for(const[t0,tx]of s.c)if(st>=t0)c=tx;
+ if(c!==shown){shown=c;cap.textContent=c}
+ pr.style.width=((S.slice(0,si).reduce((a,q)=>a+q.d,0)+st)/total*100)+'%'}
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(play){st+=dt;if(st>=S[si].d)go(si+1)}render();requestAnimationFrame(frame)}
+pl.onclick=()=>{play=!play;mark()};
+document.getElementById('pv').onclick=()=>go(si-1);
+document.getElementById('nx').onclick=()=>go(si+1);
+ch.onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
+addEventListener('keydown',e=>{if(e.target.closest('button')&&e.key===' ')return;if(e.key==='ArrowRight')go(si+1);else if(e.key==='ArrowLeft')go(si-1);else if(e.key===' '){e.preventDefault();play=!play;mark()}});
+if(!play)st=S[0].d*.6;
+window.__seek=(i,t)=>{si=i;st=t;mark();render()};
+mark();document.fonts.ready.then(()=>requestAnimationFrame(frame));
+}
+</script>
+</body>
+</html>

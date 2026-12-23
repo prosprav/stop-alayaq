@@ -1,5 +1,6 @@
-# Rebuilds ../people.js (bodies, clothes, rig). Work folder: unpack npm makehuman-data@0.0.2 into ./mh, then
-#   python build.py && python tex.py   (needs numpy, scipy, pillow) and copy out/people.js, out/tex.js next to index.html
+# Rebuilds ../people.js (bodies, clothes, rig, hair guides). Work folder: this script with its neighbours, npm makehuman-data@0.0.2 unpacked
+# into ./mh and npm ara3d-data@1.4.0 (CC0 skins) into ./dl/ara. Needs numpy scipy pillow trimesh embreex rtree opencv-python-headless.
+#   python build.py; python tex.py; python face.py   -> out/people.js, out/tex.js, out/face.js, copied next to index.html
 import json,base64,io,numpy as np
 from scipy.spatial import cKDTree
 from PIL import Image,ImageFilter,ImageDraw
@@ -70,6 +71,7 @@ def deformer(idx,k=5):
 defT=deformer(tightV,6); defB=deformer(skinV,5)
 def wknn(P,srcP,srcW,k=4):
     d,i=cKDTree(srcP).query(P,k=k); w=1/np.maximum(d,1e-3)**2; w/=w.sum(1,keepdims=True); return (w[...,None]*srcW[i]).sum(1)
+import os; os.makedirs('out',exist_ok=True)
 PARTS=[]
 def part(name,Ps,uv,W,t,**kw):
     """Ps: list of 3 position arrays (dm); 4 strongest weights"""
@@ -82,18 +84,52 @@ def from_quads(name,fr,Ps,W,uvsrc,mor=None):
     # recompute seamless normals on the welded mesh later in JS via 'weld' ids
     part(name,[P[u[:,0]] for P in Ps],uvsrc[u[:,1]],W[u[:,0]],tri(q),mor=M,weld=np.unique(u[:,0],return_inverse=True)[1])
 VS=[C[c] for c in CH]
-# ---------- skin: only what clothes leave visible
-bq=quads('body'); c=REF[bq[:,1:5]].mean(1); ax=abs(c[:,0]); arm=W0[:,[i for b,i in BI.items() if b.startswith(('lowerarm','wrist','meta','finger'))]].sum(1)
-armq=arm[bq[:,1:5]].mean(1); legR=W0[:,[BI['lowerleg01.R'],BI['lowerleg02.R']]].sum(1)[bq[:,1:5]].mean(1)
+# ---------- body surface: one Catmull-Clark step (linear, so it applies to morphs as well)
+from atlas import hu,HEADQ
+bq=quads('body')
+def cc(q,A):
+    q2,(L,)=subdiv(q,A); c_=L[q2].mean(1); S=np.zeros_like(L); n_=np.zeros(len(L)); np.add.at(S,q2,c_[:,None]); np.add.at(n_,q2,1)
+    e=np.sort(np.concatenate([q2[:,[i,(i+1)%4]] for i in range(4)]),axis=1); ue,cn=np.unique(e,axis=0,return_counts=True); bd=np.zeros(len(L),bool); bd[ue[cn==1].ravel()]=True
+    m=(n_>0)&~bd; o=L.copy(); o[m]=L[m]+(S[m]/n_[m,None]-L[m])*(4/n_[m,None]); return q2,o
+bv=bq[:,1:5]; Q2=None; VS2=[]
+for V_ in VS: Q2,o=cc(bv,V_); VS2.append(o)
+MO2={k:cc(bv,m)[1] for k,m in MOR.items()}; W2=subdiv(bv,W0)[1][0]; UQ2,(UV2,)=subdiv(bq[:,6:10],UV)
+VC=[o[:NV] for o in VS2]; MC={k:o[:NV] for k,o in MO2.items()}   # smoothed control points, for everything fitted to the face
+c=REF[bv].mean(1); ax=abs(c[:,0]); arm=W0[:,[i for b,i in BI.items() if b.startswith(('lowerarm','wrist','meta','finger'))]].sum(1)
+armq=arm[bv].mean(1); legR=W0[:,[BI['lowerleg01.R'],BI['lowerleg02.R']]].sum(1)[bv].mean(1)
 vis=((c[:,1]>5.7)&(ax<1.5))|((c[:,1]>4.65)&(ax<1.1)&(c[:,2]>.2))|(armq>.25)
-from_quads('skin',bq[vis],VS,W0,UV,MOR)
+isH=HEADQ(UV[bq[:,6:10]]); HEADQ_=np.tile(isH&(REF[bv].mean(1)[:,2]>.6),4); v2=np.tile(vis,4); h2=np.tile(isH,4)[v2]; qv,qu=Q2[v2],UQ2[v2]; o=np.argsort(~h2,kind='stable'); qv,qu,h2=qv[o],qu[o],h2[o]
+key=np.stack([qv.ravel(),qu.ravel(),np.repeat(h2,4)],1); u_,inv=np.unique(key,axis=0,return_inverse=True); sq=inv.reshape(-1,4)
+suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; st=np.concatenate([tri(sq[h2]),tri(sq[~h2])])
+# ---------- occlusion and thinness by ray casting: x = open sky seen, y = how thin the flesh is behind the point (ears, nostrils)
+import trimesh
+from trimesh.ray.ray_pyembree import RayMeshIntersector
+def fan(n,seed=2):
+    r=np.random.default_rng(seed); i=np.arange(n)+.5; ph=np.pi*(1+5**.5)*i; z=np.sqrt(1-i/n); s=np.sqrt(1-z*z); return np.stack([np.cos(ph)*s,np.sin(ph)*s,z],1)
+FAN=fan(96)
+def frame(n):
+    a=np.where(abs(n[:,:1])>.9,[[0,1.,0]],[[1.,0,0]]); t=np.cross(n,a); t/=np.linalg.norm(t,axis=1,keepdims=True); return t,np.cross(n,t)
+def occl(ray,P,N,far):
+    t,b=frame(N); D=(t[:,None]*FAN[None,:,:1]+b[:,None]*FAN[None,:,1:2]+N[:,None]*FAN[None,:,2:]).reshape(-1,3); O=np.repeat(P+N*.012,len(FAN),0); hit=np.ones(len(O))*far
+    loc,ri,_=ray.intersects_location(O,D,multiple_hits=False); hit[ri]=np.minimum(np.linalg.norm(loc-O[ri],axis=1),far); return (hit/far).reshape(len(P),-1)
+eyeP=proxy('eyes/HighPolyEyes/HighPolyEyes'); AO=[];HM=[];EYEW=[]
+for V_,Vc in zip(VS2,VC):
+    ev=(Vc[eyeP['ref']]*eyeP['w'][...,None]).sum(1)+eyeP['off']; t_=tri(Q2); m_=trimesh.Trimesh(np.concatenate([V_,ev]),np.concatenate([t_,tri(eyeP['F'][:,1:5])+len(V_)]),process=False); r_=RayMeshIntersector(m_); HM.append(r_)
+    n_=normals(V_,t_)[u_[:,0]]; P_=V_[u_[:,0]]; o1=occl(r_,P_,n_,1.0).mean(1); o2=occl(r_,P_-n_*.03,-n_,.5).mean(1); AO.append(np.stack([o1,np.clip(1-o2*2.2,0,1)],1))
+HEAD=dict(uv=suv[hm],q=sq[h2])
+part('skin',SKIN,suv,W2[u_[:,0]],st,mor={k:m[u_[:,0]] for k,m in MO2.items()},nh=int(h2.sum()*6),ao=AO)
 # ---------- face proxies (eyes, brows, lashes, teeth, tongue) follow the morphs too
-def prox(name,p,keepf=None):
+def prox(name,p,keepf=None,ao=False):
     d=proxy(p); f=lambda V:(V[d['ref']]*d['w'][...,None]).sum(1)
     W=(W0[d['ref']]*d['w'][...,None]).sum(1); fr=d['F'] if keepf is None else d['F'][keepf(d)]
-    from_quads(name,fr,[f(V)+d['off'] for V in VS],W,d['UV'],{k:f(m) for k,m in MOR.items()})
+    vi=fr[:,1:5].ravel(); ui=fr[:,6:10].ravel(); u,inv=np.unique(np.stack([vi,ui],1),axis=0,return_inverse=True); q=inv.reshape(-1,4); Ps=[(f(V)+d['off'])[u[:,0]] for V in VC]
+    kw={}
+    if ao:
+        kw['ao']=[]
+        for P_,r_ in zip(Ps,HM): n_=normals(P_,tri(q)); cen=P_.copy(); L_=P_[:,0]>0; cen[L_]=P_[L_].mean(0); cen[~L_]=P_[~L_].mean(0); n_=n_*np.sign(((P_-cen)*n_).sum(1).mean()); o_=occl(r_,P_+n_*.02,n_,.8).mean(1); kw['ao'].append(np.stack([o_,o_],1))
+    part(name,Ps,d['UV'][u[:,1]],W[u[:,0]],tri(q),mor={k:f(m)[u[:,0]] for k,m in MC.items()},**kw)
 corn=lambda d:(lambda u:(u[:,0]>.88)&(u[:,1]<.12))(d['UV'][d['F'][:,6:10]].mean(1))
-prox('eyes','eyes/HighPolyEyes/HighPolyEyes',lambda d:~corn(d)); prox('cornea','eyes/HighPolyEyes/HighPolyEyes',corn); prox('brows','eyebrows/eyebrow004/eyebrow004'); prox('browsO','eyebrows/eyebrow009/eyebrow009'); prox('lashes','eyelashes/eyelashes02/eyelashes02')
+prox('eyes','eyes/HighPolyEyes/HighPolyEyes',lambda d:~corn(d),ao=True); prox('cornea','eyes/HighPolyEyes/HighPolyEyes',corn); prox('lashes','eyelashes/eyelashes02/eyelashes02',lambda d:((REF[d['ref']]*d['w'][...,None]).sum(1)+d['off'])[d['F'][:,1:5]].mean(1)[:,1]>jp(REF,'eye.L')[1])
 prox('teeth','teeth/Teeth_Base/Teeth_Base'); prox('tongue','tongue/tongue01/tongue01')
 # ---------- robe torso from the tights helper
 tq=quads('helper-tights')[:,1:5]; q,(P,W)=compact(tq,REF,W0); q,(P,W)=subdiv(q,P,W)
@@ -193,39 +229,9 @@ for s,sg in(('L',1),('R',-1)):
     for r in range(len(prof)-1):
         for i_ in range(48): a_,b_=base+r*48+i_,base+r*48+(i_+1)%48; Ts+=[[a_,b_,b_+48],[a_,b_+48,a_+48]]
 part('soles',defT(np.concatenate(Ps)),np.concatenate(Us),np.concatenate(Ws),np.array(Ts))
-# ---------- hair cap: rays from the skull centre, hairline in (azimuth, elevation)
-from numpy.linalg import norm
-bt=tri(bq[(c0:=REF[bq[:,1:5]].mean(1))[:,1]>5.8][:,1:5]); ey=jp(REF,'eye.L'); hc=np.array([0,ey[1]+.25,.42])
-A=REF[bt[:,0]]-hc; e1=REF[bt[:,1]]-REF[bt[:,0]]; e2=REF[bt[:,2]]-REF[bt[:,0]]
-def ray(d):
-    pv=np.cross(d,e2); det=(e1*pv).sum(1); ok=abs(det)>1e-9; inv=1/np.where(ok,det,1); u=-(A*pv).sum(1)*inv; qv=np.cross(-A,e1); v=(d*qv).sum(1)*inv; t=(e2*qv).sum(1)*inv
-    h=ok&(u>=-1e-6)&(v>=-1e-6)&(u+v<=1+1e-6)&(t>.45); return t[h].min() if h.any() else np.nan
-hl_az=np.radians([0,18,34,48,60,68,76,84,95,110,125,145,165,180]); hl_el=np.radians([33,34,33,24,8,-14,-22,2,10,2,-16,-34,-40,-41])
-U,VV=192,28; az=np.linspace(-np.pi,np.pi,U+1); crown=np.array([0,np.sin(np.radians(62)),-np.cos(np.radians(62))]); capP=np.zeros((U+1,VV,3)); hz=rng.random(400)
-def hn(u): # 1d value noise, periodic in U
-    return sum(a*np.interp((u*f)%f,np.arange(f+1),np.r_[hz[o:o+f],hz[o]]) for a,f,o in((.5,24,0),(.3,57,30),(.2,96,100)))
-for i,a in enumerate(az):
-    e=np.interp(abs(a),hl_az,hl_el)+np.radians(2.2)*np.sin(a*23)*np.sin(a*9); d0=np.array([np.sin(a)*np.cos(e),np.sin(e),np.cos(a)*np.cos(e)]); om=np.arccos(np.clip(d0@crown,-1,1))
-    for j in range(VV):
-        f=j/(VV-1)*.965; d=(np.sin((1-f)*om)*d0+np.sin(f*om)*crown)/np.sin(om); r=ray(d); capP[i,j]=[r,om*(1-f),0]; capP[i,j,2]=f
-R_=capP[:,:,0].copy()
-for j in range(VV): # ears / holes: median filter around the ring
-    c_=R_[:-1,j]; med=np.array([np.nanmedian(np.take(c_,range(i-9,i+10),mode='wrap')) for i in range(U)]); c_=np.where(np.isnan(c_)|(c_>med+.06),med,c_); 
-    for _ in range(3): c_=(np.roll(c_,1)+2*c_+np.roll(c_,-1))/4
-    R_[:-1,j]=c_; R_[-1,j]=c_[0]
-for _ in range(2): R_[:,1:-1]=(R_[:,:-2]+2*R_[:,1:-1]+R_[:,2:])/4
-Ps=[];Us=[]
-for i,a in enumerate(az):
-    e=np.interp(abs(a),hl_az,hl_el)+np.radians(2.2)*np.sin(a*23)*np.sin(a*9); d0=np.array([np.sin(a)*np.cos(e),np.sin(e),np.cos(a)*np.cos(e)]); om=np.arccos(np.clip(d0@crown,-1,1))
-    for j in range(VV):
-        f=j/(VV-1)*.965; d=(np.sin((1-f)*om)*d0+np.sin(f*om)*crown)/np.sin(om); s_=np.clip(f/.22,0,1); s_=s_*s_*(3-2*s_); g_=hn(i/U)
-        Ps.append(hc+d*(R_[i,j]+.015+s_*(.12+.07*g_)+.02*s_*np.sin(i/U*2*np.pi*48))); Us.append([i/U,f])
-Ps=np.array(Ps); g=lambda i,j:i*VV+j; i,j=np.meshgrid(np.arange(U),np.arange(VV-1),indexing='ij'); i=i.ravel();j=j.ravel()
-t=tri(np.stack([g(i,j),g(i+1,j),g(i+1,j+1),g(i,j+1)],1)); nm=normals(Ps,t)
-if ((Ps-hc)*nm).sum()<0: t=t[:,::-1]
-wh=np.zeros((len(Ps),NB)); wh[:,BI['head']]=1; part('cap',defB(Ps),np.array(Us),wh,t)
+exec(open('hair.py').read())
 # ---------- Lu Yang's right shin: own cylindrical UV for the scar texture
-sel=bq[(legR>.35)&(c0[:,1]<kn+.9)&(c0[:,1]>an-.1)][:,1:5]; ql,(p,w)=compact(sel,REF,W0); ql,(p,w)=subdiv(ql,p,w); p=smooth(p,ql,1)
+c0=REF[bq[:,1:5]].mean(1); sel=bq[(legR>.35)&(c0[:,1]<kn+.9)&(c0[:,1]>an-.1)][:,1:5]; ql,(p,w)=compact(sel,REF,W0); ql,(p,w)=subdiv(ql,p,w); p=smooth(p,ql,1)
 kj=jp(REF,'lowerleg01.R'); aj=jp(REF,'foot.R'); f=np.clip((p[:,1]-aj[1])/(kj[1]-aj[1]),-1,2); axp=aj+(kj-aj)*f[:,None]; an_=np.arctan2(p[:,0]-axp[:,0],p[:,2]-axp[:,2])
 u=an_/(2*np.pi)+.5; v=(p[:,1]-(an-.2))/((kn+.95)-(an-.2)); t=tri(ql); tu=u[t]; wrap=(tu.max(1)-tu.min(1))>.5
 nu,nP,nW,nv=list(u),list(p),list(w),list(v)
@@ -247,12 +253,15 @@ for p in PARTS:
     d['pos']=[put(np.round((P-[0,floor[ci],0])*1000).astype(np.int16)) for ci,P in enumerate(p['P'])]  # 0.1 mm
     d['uv']=put(p['uv'].astype(np.float32)); d['si']=put(p['si'].astype(np.uint8)); d['sw']=put(np.round(p['sw']*255).astype(np.uint8)); d['idx']=put(p['t'].astype(np.uint16)); assert len(p['uv'])<65536
     if p.get('weld') is not None: d['weld']=put(p['weld'].astype(np.uint16))
+    if p.get('nh'): d['nh']=p['nh']
+    if p.get('ao'): d['ao']=[put(np.uint8(np.clip(a,0,1)*255)) for a in p['ao']]
     if p.get('mor'):
         d['mor']={}
         for k,m in p['mor'].items():
             nz=np.where(np.abs(m).max(1)>2e-3)[0]
             if len(nz): d['mor'][k]=[put(nz.astype(np.uint16)),put(np.round(m[nz]*1000).astype(np.int16))]
     man['parts'][p['name']]=d
+man['hair']=[{k:put(v if k=='crown' else np.float32(v-[0,floor[i]/10,0])) for k,v in h.items()} for i,h in enumerate(HAIR)]   # metres, feet at 0
 man['blob']=base64.b64encode(bytes(blob)).decode(); print('blob',len(blob))
-import os; os.makedirs('out',exist_ok=True); open('out/people.js','w').write('window.PEOPLE='+json.dumps(man,separators=(',',':'))+';')
+open('out/people.js','w').write('window.PEOPLE='+json.dumps(man,separators=(',',':'))+';')
 json.dump({b:JP[1][i].tolist() if hasattr(JP[1][i],'tolist') else list(JP[1][i]) for i,b in enumerate(BONES)},open('lu_joints.json','w'))

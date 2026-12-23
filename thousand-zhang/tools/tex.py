@@ -1,3 +1,4 @@
+# Textures that are not faces: teeth, scarred shin, rock, bark -> out/tex.js (faces and eyes: face.py)
 import numpy as np,io,base64,json
 from PIL import Image,ImageFilter,ImageDraw,ImageEnhance
 from scipy.ndimage import gaussian_filter as gf
@@ -13,25 +14,6 @@ def pnoise(n,beta,lo=1,hi=1e9,aniso=(1,1),seed=0):
     k=np.hypot(fx,fy); a=np.where((k>=lo)&(k<=hi),1/np.maximum(k,1)**beta,0); x=np.fft.ifft2(f*a).real; return (x-x.mean())/x.std()
 def normal(h,s):
     dx=(np.roll(h,-1,1)-np.roll(h,1,1))*s; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*s; l=np.sqrt(dx*dx+dy*dy+1); return img(np.stack([(-dx/l*.5+.5)*255,(dy/l*.5+.5)*255,(1/l*.5+.5)*255],-1))
-# ---- skin
-def skin(p,n,warm,sat,tone,mixk):
-    a=Image.open(B+p).convert('RGB'); a.paste(a.getpixel((495,300)),(499,380,512,512))
-    a=np.array(a.resize((2048,2048),Image.LANCZOS),float); base=np.array([214,170,142.]) 
-    # shaved-scalp shading would show through the hairline: pull dark scalp texels to skin tone
-    H=np.zeros((2048,2048)); H[380:1740,1300:1720]=1; H=gf(H,40); lum=a.mean(-1); k=np.clip((165-lum)/60,0,1)*H; k=gf(k,6)[...,None]; a=a*(1-k)+np.array([205,165,138.])*k
-    por=pnoise(2048,.2,200,900,seed=1)*2.2+pnoise(2048,1,6,120,seed=2)*2.0; a+=por[...,None]*[1,.9,.85]
-    g=a.mean(-1,keepdims=True); a=g+(a-g)*sat; a=a+(np.array(tone)-a)*mixk; a=(a-128)*1.04+128; a*=warm; put(n,img(a),quality=84)
-skin('skins/young_asian_male/textures/young_lightskinned_male_diffuse3.png','skinY',np.array([1.04,1.03,1.02]),.74,(236,208,190),.28)
-skin('skins/old_asian_male/textures/old_lightskinned_male_diffuse2.png','skinO',np.array([1.0,1.0,1.0]),.62,(214,184,162),.22)
-def rgba(p,n,size=512):
-    im=Image.open(B+'proxies/'+p).convert('RGBA'); put(n,im.resize((size,size),Image.LANCZOS) if im.size[0]!=size else im,'PNG',optimize=True)
-rgba('eyes/HighPolyEyes/textures/brown_eye.png','eye'); 
-import glob
-
-for i,n_ in((4,'brow'),(9,'browO')):
-    im=np.array(Image.open(glob.glob(B+f'proxies/eyebrows/eyebrow{i:03d}/textures/*')[0]).convert('RGBA').resize((512,512),Image.LANCZOS),float)
-    im[...,:3]=[22,17,15] if i==4 else [226,226,220]; im[...,3]=np.clip(im[...,3]*1.25,0,255); put(n_,Image.fromarray(np.uint8(im)),'PNG',optimize=True)
-rgba('eyelashes/eyelashes02/textures/eyelashes02.png','lash'); 
 t=Image.open(B+'proxies/teeth/Teeth_Base/textures/teeth.png').convert('RGB'); put('teeth',t)
 # ---- scarred shin, cylindrical UV: x around (0.5 = front), y up
 n=1024; S=2; N=n*S; col=np.ones((n,n,3))*[214,176,152]; col+=(pnoise(n,1.2,2,60,seed=5)*4+pnoise(n,.2,150,500,seed=6)*2.5)[...,None]*[1,1,.95]

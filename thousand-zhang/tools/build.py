@@ -102,7 +102,7 @@ vis=((c[:,1]>5.7)&(ax<1.5))|((c[:,1]>4.65)&(ax<1.1)&(c[:,2]>.2))|(armq>.25)
 isH=HEADQ(UV[bq[:,6:10]])&(ax<1.6);                                       # the left forearm's uv island reaches into the head's crop
 HEADQ_=np.tile(isH&(REF[bv].mean(1)[:,2]>.6),4); v2=np.tile(vis,4); h2=np.tile(isH,4)[v2]; qv,qu=Q2[v2],UQ2[v2]; o=np.argsort(~h2,kind='stable'); qv,qu,h2=qv[o],qu[o],h2[o]
 key=np.stack([qv.ravel(),qu.ravel(),np.repeat(h2,4)],1); u_,inv=np.unique(key,axis=0,return_inverse=True); sq=inv.reshape(-1,4)
-suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; c=SKIN[1][sq].mean(1); k_=(c[:,1]<5.3)|(c[:,1]>6.6)|(abs(c[:,0])<np.where(c[:,2]<-.2,.5,.92))|(abs(c[:,0])>1.9); sq,h2=sq[k_],h2[k_]   # the shoulders are always covered
+suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; c=SKIN[1][sq].mean(1); a_=abs(c[:,0]); k_=(c[:,1]>6.6)|(a_>1.9)|np.where(c[:,2]<-.2,a_<.5,c[:,1]>6.25-(.86-a_)*1.75); sq,h2=sq[k_],h2[k_]   # on the chest only what the opening of the inner shirt shows (cutV below), a little wider
 st=np.concatenate([tri(sq[h2]),tri(sq[~h2])])
 # ---------- occlusion and thinness by ray casting: x = open sky seen, y = how thin the flesh is behind the point (ears, nostrils)
 import trimesh
@@ -165,7 +165,7 @@ defs=[]
 for name,off,bl,it,x0,y0,k,back in [('robe',.22,.12,16,.80,6.05,1.85,6.15),('inner',.13,0,6,.66,6.25,1.75,6.35)]:
     qq,p,w=torso_shell(off,bl,it,.5 if name=='robe' else .75); full=(p,normals(p,tri(qq)),w)
     q2=cutV(qq,p,x0,y0,k,back)
-    if name=='inner': cc=p[q2].mean(1); q2=q2[(cc[:,1]>4.2)&(abs(cc[:,0])<1.7)]
+    if name=='inner': cc=p[q2].mean(1); q2=q2[(cc[:,1]>4.2)&(abs(cc[:,0])<1.7)&((cc[:,2]<-.15)|(cc[:,1]>6.05-(1.10-abs(cc[:,0]))*1.85))]   # and no more of it than the robe's opening shows
     q3,(p3,w3)=compact(q2,p,w); part(name,defT(p3),cyluv(p3),w3,tri(q3)); defs.append((full,x0,y0,k))
     if name=='robe': RC=p3[q3].mean(1); ROBE=tri(q3)[np.tile(((RC[:,2]>-.2)&(abs(RC[:,0])<1.07))|(RC[:,1]<3.62),2)]              # what still shows of it under He Yuqing's mantle
 # ---------- crossed collar bands swept on the shell surface
@@ -198,7 +198,7 @@ for nm,(shell,x0,y0,k),w,lift in [('collarIn',defs[1],.40,.06),('collar',defs[0]
     for s,l in((-1,lift),(1,lift+.07)):
         end=y0-(x0+(1.35 if nm=='collar' else .55))*k; ex=-s*(1.35 if nm=='collar' else .55)
         if nm=='collar': end=max(end,2.3); ex=-s*((y0-end)/k-x0)
-        fr=((.18,.4,.6,.8,1) if s>0 else (.1,.2,.3,.38,.46)) if nm=='collar' else (.08,.16,.24,.31,.37)
+        fr=((.18,.4,.6,.8,1) if s>0 else (.1,.18,.26,.34,.41)) if nm=='collar' else (.08,.16,.24,.31,.37)
         G=[[0,y0+.15,-.75],[s*.45,y0+.17,-.55],[s*.78,y0+.1,-.12],[s*(x0-.0),y0-.22,.42]]+[[s*(x0-f*(x0+abs(ex))),(y0-.05)+f*(end-y0),1.2] for f in fr]
         band(nm+('R' if s<0 else 'L'),shell,G,w,l)
         if nm=='collarIn': band('silk'+('R' if s<0 else 'L'),shell,G[:4]+[[s*(x0-f*(x0+abs(ex))),(y0-.05)+f*(end-y0),1.2] for f in(.10,.22,.34,.46,.60)],w+.06,l,her=1)   # He Yuqing's wider neckline: her silk collar closes in a full cross

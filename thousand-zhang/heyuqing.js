@@ -1,6 +1,6 @@
 // He Yuqing. Not in this film: a page that needs her loads heyuqing-data.js before actors.js and this file after stage.js; she becomes STAGE.AC[3].
 {
-const T3=THREE,{V,Qn,clamp,lerp,canvas,cloth,srgb,trim,BI,Strands,Cloth,LOOKS,geo,sky}=ACT,PI=Math.PI,{scene,AC}=STAGE,C=3;
+const T3=THREE,{V,Qn,clamp,lerp,canvas,cloth,srgb,trim,BI,Strands,Cloth,over,LOOKS,geo,sky}=ACT,PI=Math.PI,{scene,AC}=STAGE,C=3;
 const silver=new T3.MeshStandardMaterial({color:0xeef2f7,metalness:.78,roughness:.27,envMap:sky,envMapIntensity:1.6,side:T3.DoubleSide}),mesh=(g,m,p)=>{const x=new T3.Mesh(g,m);x.castShadow=x.receiveShadow=true;p?.add(x);return x};
 
 // ---- silver embroidery: every motif is drawn twice, as colour and as a metal/roughness mask, so the thread glints
@@ -38,11 +38,6 @@ const bl=geo('mantleL',C).attributes.position,a0=Math.min(...[...Array(bl.count)
 const cols=[...Array(NC)].map((_,i)=>{const a=lerp(a0,2*PI-a0,i/(NC-1)),r=near(a);return{a,r:r[1]-.001,b:PEOPLE.bones[mg.skinIndex.getX(r[2])]}});
 const cloak=new Cloth(NC,NR,(i,j)=>{const f=j/(NR-1),{a,r}=cols[i],q=r*(1+.80*Math.pow(f,.85))+.010*f*Math.cos(i*1.9);return[Math.sin(a)*q,lerp(yL+.022,.085,f),Math.cos(a)*q]},{closed:false,mat:cloth({...cloakMap,wr:[24,12]}),drag:1.3});
 cloak.J=Object.fromEntries(PEOPLE.bones.map((b,i)=>[b,A.J[i]]));cloak.anchor=BI.spine05;for(let i=0;i<NC;i++){cloak.pin(i,cols[i].b);cloak.pin(NC+i,cols[i].b,.7)}scene.add(cloak.mesh);A.sims.push(cloak);
-// keep every point of X outside the sheet Y (inside for a negative pad): nearest node, then a push along its outward normal
-function over(X,Y,pad,j0=0){const n=Y.nu*Y.nv,ctr=[];for(let j=0;j<Y.nv;j++){let x=0,z=0;for(let i=0;i<Y.nu;i++){const o=(j*Y.nu+i)*3;x+=Y.P[o];z+=Y.P[o+2]}ctr.push([x/Y.nu,z/Y.nu])}
- for(let k=j0*X.nu;k<X.n;k++){const o=k*3,x=X.P[o],y=X.P[o+1],z=X.P[o+2];let b=-1,m=.0144;for(let q=0;q<n;q++){const p=q*3,dy=Y.P[p+1]-y;if(dy*dy>m)continue;const dx=Y.P[p]-x,dz=Y.P[p+2]-z,d=dx*dx+dy*dy+dz*dz;if(d<m){m=d;b=q}}if(b<0)continue;
-  const p=b*3,c=ctr[b/Y.nu|0];let nx=Y.nr[p],ny=Y.nr[p+1],nz=Y.nr[p+2];const s=nx*(Y.P[p]-c[0])+nz*(Y.P[p+2]-c[1])<0?-1:1,d=((x-Y.P[p])*nx+(y-Y.P[p+1])*ny+(z-Y.P[p+2])*nz)*s;if(pad>0?d>=pad:d<=pad)continue;const f=(pad-d)*s;X.P[o]+=nx*f;X.P[o+1]+=ny*f;X.P[o+2]+=nz*f;X.O[o]+=nx*f*.92;X.O[o+1]+=ny*f*.92;X.O[o+2]+=nz*f*.92}}
-
 // hair rests on the mantle, not in it: the shoulders and chest as two height fields in the chest bone's rest frame
 const HF=[-1,1].map(s=>{const N=33,M=40,f=new Float32Array(N*M).fill(-9);for(const n of s<0?['mantle','mantleL','mantleR']:['robe','collarL','collarR','mantle','mantleL','mantleR']){const p=geo(n,C).attributes.position;for(let i=0;i<p.count;i++){const u=Math.round((p.getX(i)+.24)/.015),v=Math.round((p.getY(i)-.98)/.015),z=p.getZ(i)*s;if(z>-.02)for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(u+a>=0&&u+a<N&&v+b>=0&&v+b<M)f[(v+b)*N+u+a]=Math.max(f[(v+b)*N+u+a],z)}}return(x,y)=>{const u=(x+.24)/.015,v=(y-.98)/.015;if(u<0||v<0||u>=N-1||v>=M-1)return-9;const i=u|0,j=v|0,a=u-i,b=v-j,o=j*N+i,q=[f[o],f[o+1],f[o+N],f[o+N+1]];return Math.min(...q)<-1?Math.max(...q):(q[0]*(1-a)+q[1]*a)*(1-b)+(q[2]*(1-a)+q[3]*a)*b}});
 const CH=BI.spine02;function lay(P,O,k0,k1,s,pad,side=0){const Q=rq().clone().multiply(A.wq[CH]),I=Q.clone().invert(),o=A.wp[CH].clone().applyQuaternion(rq()),v=V(),h=HF[s<0?0:1];for(let k=k0;k<k1;k++){const i=k*3;v.set(P[i],P[i+1],P[i+2]).sub(o).applyQuaternion(I).add(A.J[CH]);/* the front locks stay to their own side of the collar */let dx=0;if(side&&v.y<1.50)dx=Math.max(0,Math.min(.085,.030+(1.50-v.y)*.24)-v.x*side)*side*.35;v.x+=dx;let d=h(v.x,v.y)+pad-v.z*s;if(d<0)d=0;if(dx&&d<.16&&v.z*s>-.05){v.set(dx,0,d*s).applyQuaternion(Q);P[i]+=v.x;P[i+1]+=v.y;P[i+2]+=v.z;O[i]+=v.x*.9;O[i+1]+=v.y*.9;O[i+2]+=v.z*.9;continue}if(d<=0||d>.16||v.z*s<-.05)continue;v.set(0,0,d*s).applyQuaternion(Q);P[i]+=v.x;P[i+1]+=v.y;P[i+2]+=v.z;O[i]+=v.x*.9;O[i+1]+=v.y*.9;O[i+2]+=v.z*.9}}

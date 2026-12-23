@@ -36,7 +36,7 @@ const skinMat=(map,nm)=>{const m=new T3.MeshStandardMaterial({map,roughness:.52}
 void RE_Direct_Physical(`))
  .replace('#include <roughnessmap_fragment>',nm?'float roughnessFactor=texture2D(normalMap,vNormalMapUv).b;':'float roughnessFactor=roughness;')
  .replace('#include <normal_fragment_maps>',nm?'gN=normal;{vec3 q=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;q.xy*=normalScale;q.z=sqrt(max(.05,1.-dot(q.xy,q.xy)));normal=normalize(tbn*q);if(!(dot(normal,normal)>.5))normal=gN;}':'gN=normal;')
- .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pow(vec3(clamp(vAo.x*1.12,0.,1.)),vec3(.75,1.05,1.2))*vec3(.86,.76,.68);reflectedLight.indirectSpecular*=vAo.x*vAo.x;')
+ .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pow(vec3(clamp(vAo.x*1.12,0.,1.)),vec3(.75,1.05,1.2))*vec3(.92,.77,.62);reflectedLight.indirectSpecular*=vAo.x*vAo.x;')
  };return m};
 // eyeball: lid shadow from the baked occlusion, a soft wet gloss
 const eyeMat=map=>{const m=new T3.MeshStandardMaterial({map,roughness:.24});m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 ao;varying vec2 vAo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAo=ao;');
@@ -55,13 +55,13 @@ const hairMat=(root,tip,cut,layer=0,lift=0)=>{const m=new T3.MeshStandardMateria
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#undef OPAQUE\n#include <common>\nuniform vec3 cR,cT;varying vec3 vHT;vec3 hT;float hS;'+streak+hq)
  .replace('#include <lights_physical_pars_fragment>',T3.ShaderChunk.lights_physical_pars_fragment
   .replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );',`{vec3 l=directLight.direction,h=normalize(l+geometryViewDir);float w=dot(geometryNormal,l),g=smoothstep(-.15,.45,w);vec3 t1=normalize(hT+geometryNormal*(.10+(hS-.5)*.34)),t2=normalize(hT-geometryNormal*(.14-(hS-.5)*.4));float a=dot(t1,h),b=dot(t2,h);
-   reflectedLight.directSpecular+=directLight.color*g*(.055*pow(max(0.,1.-a*a),46.)+(cT*.8+.02)*(.45+hS)*.30*pow(max(0.,1.-b*b),16.)+cT*.05*g);float tl=dot(hT,l);irradiance=directLight.color*sqrt(max(0.,1.-tl*tl))*saturate(w*.7+.3)*.8;}`))
+   reflectedLight.directSpecular+=directLight.color*g*(.020*(.3+hS)*pow(max(0.,1.-a*a),46.)+(cT*.8+.004)*(.35+hS)*.24*pow(max(0.,1.-b*b),16.)+cT*.04*g);float tl=dot(hT,l);irradiance=directLight.color*sqrt(max(0.,1.-tl*tl))*saturate(w*.7+.3)*.8;}`))
  .replace('#include <map_fragment>',A+`diffuseColor.a=clamp(al,0.,1.);if(diffuseColor.a<.06)discard;diffuseColor.rgb=mix(cR,cT,st*st)*shade;hS=st;`)
- .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vec3(1.12,1.,.84);')
+ .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vec3(1.12,1.,.80);reflectedLight.indirectSpecular*=vec3(.62,.52,.40);')
  .replace('#include <normal_fragment_maps>','{hT=normalize(vHT+vec3(1e-6));vec3 sd=normalize(cross(hT,normal));normal=normalize(normal+sd*(st-.5)*.55);}')};return m};
 const LOOKS=[
- {n:'Su',robe:'#7f9db6',collar:trim('#263f5a','#9fc0d8','#c9dbe6'),skirt:skirtMap('#7f9db6','#2b4663','#a9c6da'),belt:trim('#1e3148','#7fa3bf','#a9c6da'),trousers:'#86a3bb',shoes:'#22252b',hair:['#0c0908','#3a2c25'],sleeve:.30},
- {n:'Lu',robe:'#cfcfca',collar:trim('#cfd6da','#8fa1ad','#ffffff'),skirt:skirtMap('#cfcfca','#c2c9cc','#7f94a2'),belt:trim('#8c9aa5','#e9eef0','#e9eef0'),trousers:'#dddcd6',shoes:'#e6e4dd',hair:['#08080a','#2c2c34'],sleeve:.42},
+ {n:'Su',robe:'#7f9db6',collar:trim('#263f5a','#9fc0d8','#c9dbe6'),skirt:skirtMap('#7f9db6','#2b4663','#a9c6da'),belt:trim('#1e3148','#7fa3bf','#a9c6da'),trousers:'#86a3bb',shoes:'#22252b',hair:['#0b0807','#2b201b'],sleeve:.30},
+ {n:'Lu',robe:'#cfcfca',collar:trim('#cfd6da','#8fa1ad','#ffffff'),skirt:skirtMap('#cfcfca','#c2c9cc','#7f94a2'),belt:trim('#8c9aa5','#e9eef0','#e9eef0'),trousers:'#dddcd6',shoes:'#e6e4dd',hair:['#070709','#20202a'],sleeve:.42},
  {n:'Lo',robe:'#33484c',collar:trim('#14191c','#b89a5a','#b89a5a'),skirt:skirtMap('#33484c','#14191c','#b89a5a','#6f8a8a'),belt:trim('#171c1f','#b89a5a','#c9ad6b'),trousers:'#3c4244',shoes:'#15171a',hair:['#6f6c66','#d6d2c8'],sleeve:.46}];
 
 // ---- geometry of a part for character c
@@ -154,7 +154,7 @@ class Person{
   add('skin',[skinMat(srgb(load('head'+L.n)),c==2?tx.headNO:tx.headNY),skinMat(srgb(load('skin'+L.n))),cloth({color:L.robe})]);{const g=this.parts.skin.geometry,nh=M.parts.skin.nh,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,I=g.index.array,hid=new Set(['upperarm01.L','upperarm02.L','upperarm01.R','upperarm02.R','lowerarm01.L','lowerarm01.R'].map(n=>BI[n])),h=i=>{let s=0;for(let k=0;k<4;k++)if(hid.has(si.array[i*4+k]))s+=sw.array[i*4+k];return s>.5};const o=[],u=[];for(let t=0;t<I.length;t+=3)(t>=nh&&h(I[t])&&h(I[t+1])&&h(I[t+2])?u:o).push(I[t],I[t+1],I[t+2]);g.setIndex([...o,...u]);g.clearGroups();g.addGroup(0,nh,0);g.addGroup(nh,o.length-nh,1);g.addGroup(o.length,u.length,2)}add('eyes',eyeMat(c==2?tx.eyeO:tx.eye));
   add('cornea',new T3.MeshStandardMaterial({color:0,roughness:.10,envMap:sky,envMapIntensity:.55,transparent:true,blending:T3.AdditiveBlending,depthWrite:false}),{cast:false,order:4});
   add('lashes',new T3.MeshStandardMaterial({map:tx.lash,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:c==2?.45:.8,depthWrite:false,side:T3.DoubleSide,color:c==2?0x777777:0x0a0808}),{cast:false,order:3});
-  add('teeth',new T3.MeshStandardMaterial({map:tx.teeth,roughness:.25}));add('tongue',new T3.MeshStandardMaterial({color:0x9c4a48,roughness:.45}));
+  add('teeth',new T3.MeshStandardMaterial({map:tx.teeth,roughness:.35,envMapIntensity:.35}));add('tongue',new T3.MeshStandardMaterial({color:0x9c4a48,roughness:.45}));
   add('robe',cloth({color:L.robe}));add('inner',cloth({color:0xf3f0e8}));{/* only the neckline shows: elsewhere the shirt would poke through the robe */const g=this.parts.inner.geometry,p=g.attributes.position,I=g.index.array,o=[];for(let t=0;t<I.length;t+=3)if([0,1,2].every(e=>Math.abs(p.getX(I[t+e]))<.095&&p.getZ(I[t+e])>.03))o.push(I[t],I[t+1],I[t+2]);g.setIndex(o)}const inC=cloth({color:0xf5f2ea});add('collarInR',inC);add('collarInL',inC);const col=cloth({map:L.collar});L.collar.repeat.set(3,1);add('collarR',col);add('collarL',col);L.belt.repeat.set(5,1);add('belt',cloth({map:L.belt}));
   add('trousers',cloth({color:L.trousers}));add('shoes',cloth({color:L.shoes,roughness:.8}));add('soles',cloth({color:0xe9e4d8}));this.capMat=hairMat(...L.hair,'cap');fibres(geo('cap',c));add('cap',this.capMat);
   if(c==1)add('leg',new T3.MeshStandardMaterial({map:tx.scar,normalMap:tx.scarN,normalScale:new T3.Vector2(1.1,1.1),roughness:.55}));
@@ -187,7 +187,7 @@ class Person{
   if(c!=1)this.curt.push(curtain('back',rows('back',10).slice(0,17),17,'head',c==2?.38:.44,18,(e,f,l)=>[e.x*(1-.34*f*f),e.y-l*f,e.z-.01*f],[.005,-.005]));
   else{const e2=V(0,0,-1);for(let i=0;i<13;i++){const a=i/13*6.283,rg=V(Math.cos(a),0,0).addScaledVector(V().crossVectors(up,V(1,0,0)),Math.sin(a)),P=(u,b,r,y=0)=>top.clone().addScaledVector(up,u).addScaledVector(e2,b).addScaledVector(rg,r).add(V(0,y,0));tuft([P(.006,0,.008),P(.024,.004,.010),P(.033,.022,.014,-.002),P(.027,.040,.017,-.014),P(.013,.050,.019,-.036)],[0,-1,-.4],.60+rnd()*.10,fine(9,.0052,.013,.011),{skull:1,t0:.5,stiff:.05,sp:.35,curl:.004,pad:.022})}}
   rows('tem',12).forEach((g,i)=>tuft(g,[0,-1,.02],(c==1?.22:.21)+.02*(i%3)+rnd()*.03,fine(3,.0019,.0030,.0014),{stiff:.35,sp:.5,curl:.004,pad:.002}));
-  if(c==0)rows('fore',12).forEach((g,i)=>tuft(g,[.1*(i<2?1:-1),-1,-.05],.20+.03*(i%2)+rnd()*.02,fine(3,.0017,.0028,.0012),{stiff:.6,sp:.4,curl:.002,pad:.002}));
+  if(c<2)rows('fore',12).forEach((g,i)=>{let l=0;for(let j=1;j<g.length;j++)l+=g[j].distanceTo(g[j-1]);tuft(g,[g[11].x>0?.12:-.12,-1,-.05],l+.012+rnd()*.012,fine(4,.0013,.0034,.0012),{stiff:.6,sp:.75,curl:.0025,pad:.002})});
   if(c==2){rows('mou',12).forEach((g,i)=>tuft(g,[i<5?.25:-.25,-1,.12],.15-.010*(i%5)+rnd()*.02,fine(3,.0019,.0022,.0012),{stiff:.6,sp:.5,curl:.002,pad:.002}));
 rows('beard',12).forEach(g=>{const e=g[11],a=Math.min(1,Math.abs(e.x)/.034);tuft(g,0,.27-.10*a*a-rnd()*.04,fine(4,.0027,.0046,.0036),{bone:'jaw',aim:[-e.x*4,-1,.42],stiff:.55,drag:.2,sp:.75,curl:.004,pad:.004})})}
   this.hair=new Strands(defs,hm,14);scene.add(this.hair.mesh);this.sims.push(this.hair);
@@ -232,7 +232,7 @@ rows('beard',12).forEach(g=>{const e=g[11],a=Math.min(1,Math.abs(e.x)/.034);tuft
   for(const s of'LR'){this.fk(B('pelvis.'+s),I);const L=this.lim['l'+s],f=p['f'+s],iu=B('upperleg01.'+s);this.fk(iu,I);const an=this.ankle[s],tg=V(an.x+f[0]*k,an.y+f[1]*k,an.z+f[2]*k),pole=V(...p['k'+s]);const{u,l,hinge}=ik(this.wp[iu],tg,L.la,L.lb,pole,1);this.fkW(iu,basis(u,hinge,Qn()).multiply(L.q0));this.fk(B('upperleg02.'+s),I);this.fkW(B('lowerleg01.'+s),basis(l,hinge,Qn()).multiply(L.q1));this.fk(B('lowerleg02.'+s),I);this.fkW(B('foot.'+s),Qn().setFromEuler(e.set(f[3],f[4],0,'YXZ')))}
   // face
   const F=this.face,m=this.parts;for(const n of['skin','eyes','cornea','lashes','teeth','tongue'])if(m[n]?.morphTargetInfluences)FACE.forEach((x,i)=>m[n].morphTargetInfluences[i]=F[x]);
-  {const o=.10+.9*clamp(F.open*3);m.teeth.material.color.setScalar(o);m.tongue.material.color.setRGB(.33*o,.07*o,.065*o);m.teeth.visible=m.tongue.visible=F.open>.01}
+  {const o=.10+.9*clamp(F.open*3);m.teeth.material.color.setRGB(.86*o,.72*o,.54*o)/* open sky tints them blue */;m.tongue.material.color.setRGB(.33*o,.07*o,.065*o);m.teeth.visible=m.tongue.visible=F.open>.01}
   this.root.updateMatrixWorld(true)}
  cols(){const w=n=>this.wp[BI[n]].clone().applyQuaternion(this.root.quaternion),k=this.k,c=(a,b,ra,rb)=>({a,b,ra,rb}),o=[],f=(v,x,y,z)=>v;const hip=w('root'),q=Qn().multiplyQuaternions(this.root.quaternion,this.wq[BI.spine03]),off=(v,x,y,z,qq=q)=>v.add(V(x*k,y*k,z*k).applyQuaternion(qq));
   this.legC=[c(off(w('root'),0,.03,.07),off(w('root'),0,.03,.09),.125,.125)];for(const s of'LR'){this.legC.push(c(w('upperleg01.'+s),w('lowerleg01.'+s),.118,.096),c(w('lowerleg01.'+s),w('foot.'+s),.094,.070));for(const e of this.legC.slice(-2))e.leg=1;this.legC.push(c(w('foot.'+s),off(w('foot.'+s),0,-.03,.12,Qn().multiplyQuaternions(this.root.quaternion,this.wq[BI['foot.'+s]])),.05,.045))}

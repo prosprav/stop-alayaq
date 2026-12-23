@@ -1,6 +1,7 @@
 # Rebuilds ../people.js (bodies, clothes, rig, hair guides). Work folder: this script with its neighbours, npm makehuman-data@0.0.2 unpacked
 # into ./mh and npm ara3d-data@1.4.0 (CC0 skins) into ./dl/ara. Needs numpy scipy pillow trimesh embreex rtree opencv-python-headless.
 #   python build.py; python tex.py; python face.py   -> out/people.js, out/tex.js, out/face.js, copied next to index.html
+# Head shapes: python fit.py -> faces.json, read by mhlib.heads() (average.py makes its target from example photos)
 import json,base64,io,numpy as np
 from scipy.spatial import cKDTree
 from PIL import Image,ImageFilter,ImageDraw
@@ -115,7 +116,7 @@ def occl(ray,P,N,far):
 eyeP=proxy('eyes/HighPolyEyes/HighPolyEyes'); AO=[];HM=[];EYEW=[]
 for V_,Vc in zip(VS2,VC):
     ev=(Vc[eyeP['ref']]*eyeP['w'][...,None]).sum(1)+eyeP['off']; t_=tri(Q2); m_=trimesh.Trimesh(np.concatenate([V_,ev]),np.concatenate([t_,tri(eyeP['F'][:,1:5])+len(V_)]),process=False); r_=RayMeshIntersector(m_); HM.append(r_)
-    n_=normals(V_,t_)[u_[:,0]]; P_=V_[u_[:,0]]; o1=occl(r_,P_,n_,1.0).mean(1); o2=occl(r_,P_-n_*.03,-n_,.5).mean(1); AO.append(np.stack([o1,np.clip(1-o2*2.2,0,1)],1))
+    n_=normals(V_,t_)[u_[:,0]]; P_=V_[u_[:,0]]; o1=occl(r_,P_,n_,1.0).mean(1); o2=occl(r_,P_-n_*.03,-n_,.5).mean(1); AO.append(np.stack([o1,np.clip(1-o2*2.2,0,1)*np.clip((abs(P_[:,0])-.62)/.06,0,1)],1))          # light shines through ears and fingers, not through folded eyelids
 HEAD=dict(uv=suv[hm],q=sq[h2])
 part('skin',SKIN,suv,W2[u_[:,0]],st,mor={k:m[u_[:,0]] for k,m in MO2.items()},nh=int(h2.sum()*6),ao=AO)
 # ---------- face proxies (eyes, brows, lashes, teeth, tongue) follow the morphs too

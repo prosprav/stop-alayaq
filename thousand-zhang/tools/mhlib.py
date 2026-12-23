@@ -62,14 +62,18 @@ def heads(raw=False):
     out=dict(su=add(blend({'young':.88,'child':.12},.35,.25,.2,.5),**ears),
      lu=add(blend({'young':.98,'child':.02},.55,.08,.1,.6),nose__nose_greek_moregreek=.25,**ears),
      lo=add(blend({'old':.62,'young':.38},.45,0,.3,.55),head__head_age_more=.25,eyes__eye_bag_max=.3,mouth__mouth_laugh_lines_in=.4,ears__ear_lobe_max=.5,ears__ear_wing_in=.5))
+    for k,(o,d,i) in dict(su=(.25,.55,.1),lu=(.45,.80,.2),lo=(.35,.35,0)).items(): out[k]=out[k]+two('cheek/*-cheek-bones-out',o)+two('cheek/*-cheek-volume-deflate',d)+two('cheek/*-cheek-inner-deflate',i)
     if raw: return out
-    from golden import solve,STYLE,anchors
-    return {k:solve(V,*anchors(c),STYLE[k])[0] for c,(k,V) in enumerate(out.items())}
+    for k,w in json.load(open('faces.json')).items(): out[k]=out[k]+sum(two(n,a) if '*' in n else a*T(n) for n,a in w.items())       # written by fit.py
+    return out
 def chars():
-    """old bodies (all clothes and poses are fitted to them) with the new heads grafted on along the neck"""
+    """old bodies (all clothes and poses are fitted to them) with the new heads grafted on along the neck; the jaw hangs below the head joint, so it follows its bones, not its height"""
+    par=[b['parent'] for b in _m['bones']]; h=BIDX.index('head'); fam=np.zeros(len(par),bool)
+    for i,p in enumerate(par): fam[i]=i==h or (p>=0 and fam[p])
+    HEADW=(SW*fam[SI]).sum(1)[:len(V0)]; HEADW=HEADW*HEADW*(3-2*HEADW)
     B_,H_=bodies(),heads(); o={}
     for k in B_:
-        b,h=B_[k],H_[k]; jy=lambda V,n:V[RIG['joints'][RIG['bones'][n]['head']]].mean(0); d=jy(b,'neck01')-jy(h,'neck01'); y0,y1=jy(b,'neck01')[1]+.10,jy(b,'head')[1]-.10; t=np.clip((b[:,1]-y0)/(y1-y0),0,1); t=t*t*(3-2*t); o[k]=b+(h+d-b)*t[:,None]
+        b,h=B_[k],H_[k]; jy=lambda V,n:V[RIG['joints'][RIG['bones'][n]['head']]].mean(0); d=jy(b,'neck01')-jy(h,'neck01'); y0,y1=jy(b,'neck01')[1]+.10,jy(b,'head')[1]-.10; t=np.clip((b[:,1]-y0)/(y1-y0),0,1); t=np.maximum(t*t*(3-2*t),HEADW); o[k]=b+(h+d-b)*t[:,None]
     return o
 RIG=json.load(open('mh/package/src/json/rigs/default.json'))
 BIDX=[b['name'].replace('____head','') for b in _m['bones']]

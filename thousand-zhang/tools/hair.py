@@ -8,6 +8,10 @@ hcr=uv2crop(HEAD['uv']); hq=HEAD['q']; hi=np.unique(hq); assert len(hi)==len(hcr
 def inside(p,poly):
     import cv2; return np.array([cv2.pointPolygonTest(np.float32(poly).reshape(-1,1,2),(float(x),float(y)),True) for x,y in p])
 def sph(a,e): return np.stack([np.sin(a)*np.cos(e),np.sin(e),np.cos(a)*np.cos(e)],-1)
+# inner and outer edge of a front lock, crop px
+LOCK={0:([(697,244),(656,250),(618,276),(590,316),(570,362),(556,412),(547,462),(541,512)],[(694,172),(632,180),(574,210),(528,260),(502,320),(491,386),(488,452),(490,520)]),
+ 1:([(692,240),(652,244),(614,264),(584,300),(562,344),(548,394),(540,448),(535,506)],[(688,196),(640,202),(592,224),(552,262),(526,314),(511,374),(504,438),(503,506)]),
+ 3:([(697,240),(656,247),(616,274),(586,318),(562,368),(544,418),(528,468),(517,521)],[(694,160),(630,170),(563,205),(516,259),(489,320),(478,388),(478,454),(483,520)])}
 KN=[(62,.0),(56,.0),(64,.0),(46,.0)]                                               # elevation of the tie behind the crown, per character
 for ch in range(4):
     P=SKIN[ch]; ey=jp(VS[ch],'eye.L'); hc=np.array([0,ey[1]+.25,.42]); d_=np.full(len(P),-99.); d_[hi]=inside(hcr,scalp(ch))
@@ -67,16 +71,12 @@ for ch in range(4):
     def lay(px_,o0,o1,sgn):
         px_=np.array(px_,float); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(px_,axis=0),axis=1))]; n__=np.linspace(0,t[-1],24); p=at(np.stack([np.interp(n__,t,px_[:,k]) for k in(0,1)],1)); p=p[~np.isnan(p[:,0])]; q=fc(p,np.linspace(o0,o1,len(p))[:,None]); return q*[sgn,1,1]
     tem=[]
-    for sgn in(1,-1):
-        for i in range(3): tem.append(lay([(506-7*i,330+16*i),(494-6*i,372+12*i),(484-5*i,424+6*i),(486-5*i,474),(496-5*i,520)],.012,.05+.012*i,sgn))
+    if ch in LOCK:                                                         # front locks: from the parting along the edge of the scalp, over the temple, down before the ear
+        a_,b_=(np.array(q,float) for q in LOCK[ch])
+        for sgn in(1,-1): tem+=[lay(a_+(b_-a_)*f,.045-.03*f,.055,sgn) for f in np.linspace(0,1,6)]
+    else:
+        for sgn in(1,-1): tem+=[lay([(506-7*i,330+16*i),(494-6*i,372+12*i),(484-5*i,424+6*i),(486-5*i,474),(496-5*i,520)],.012,.05+.012*i,sgn) for i in range(3)]
     h['tem']=np.float32(np.array([np.stack([np.interp(np.linspace(0,1,12),np.linspace(0,1,len(q)),q[:,k]) for k in range(3)],1) for q in tem])/10)
-    if ch!=2:                                                              # loose strands over the forehead: parted curtain for Su, a few uneven wisps for Lu; (side, start and end distance from the mid-line, height of the tip) in crop px
-        fr=[]; hx=np.array([p[0] for p in HL[:9]][::-1],float); hy=np.array([p[1] for p in HL[:9]][::-1],float)
-        for i,(sgn,s0,e,ye) in enumerate([[(1,4,96,372),(1,7,118,436),(1,13,134,505),(1,20,146,560),(1,30,150,470),(1,42,158,600),(-1,3,88,384),(-1,8,112,420),(-1,12,130,520),(-1,22,148,585),(-1,32,146,455),(-1,45,160,545)],
-            [(1,2,44,376),(1,8,70,392),(1,15,96,418),(1,26,128,500),(1,38,148,560),(-1,5,74,372),(-1,14,108,404),(-1,28,138,520)],[],
-            [(1,24,176,590),(1,33,181,620),(1,43,186,650),(1,54,190,674),(-1,7,128,530),(-1,13,140,565),(-1,20,150,592),(-1,28,158,618),(-1,37,165,645),(-1,47,170,668)]][ch]):
-            t=np.linspace(0,1,9); xs=702-(s0+(e-s0)*(1-(1-t)**1.9)); y0=np.interp(xs[0],hx,hy)-16; fr.append(lay(np.stack([xs,y0+(ye-y0)*t**1.15],1),.02,.045+.006*(i%4),sgn))
-        h['fore']=np.float32(np.array([np.stack([np.interp(np.linspace(0,1,12),np.linspace(0,1,len(q)),q[:,k]) for k in range(3)],1) for q in fr])/10)
     if ch==2:                                                              # beard roots over the chin, moustache along the upper lip
         be=[]
         for a,b,n in((0,56,11),(8,46,9),(14,34,6)):                                   # outer row along the chin line, inner row under the lip

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>На высоте тысячи чжанов</title>
+<meta name="claude:search" content="3D-анимация главы «На высоте тысячи чжанов»: Су Чэнь, старейшина Ло, Лу Ян, пещера духовного ветра, Шаги По Ветру">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ink:#0e1312;--panel:#171e1c;--line:#2c3734;--text:#e9efec;--dim:#9fb0aa;--jade:#8ed3b6;--su:#a9cdec;--lu:#f3f6f4;--lo:#dcc58e}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--ink);color:var(--text);font:16px/1.45 "Avenir Next","Segoe UI",Roboto,"Noto Sans",system-ui,sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);height:100dvh}
+main{position:relative;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+main:has(#intro:not([hidden])) #sub{visibility:hidden}
+#stage{position:relative;overflow:hidden;background:#c3d3df;min-height:0}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#stage::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(transparent 62%,rgb(8 14 13/.62)),radial-gradient(120% 90% at 50% 45%,transparent 62%,rgb(8 14 13/.34))}
+[data-look=mem] #c{filter:sepia(.42) saturate(.8) contrast(1.04)}
+[data-look=mem]::before,[data-look=dream]::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 min(14vw,170px) min(2vw,26px) rgb(239 230 210/.85)}
+[data-look=dream] #c{filter:brightness(1.1) saturate(1.12)}
+[data-look=dream]::before{box-shadow:inset 0 0 min(14vw,170px) min(2vw,26px) rgb(244 251 255/.8)}
+#shade{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;z-index:2}
+#sub{position:absolute;z-index:3;left:0;right:0;bottom:clamp(14px,3.4vh,40px);padding:0 max(20px,8vw);text-align:center;pointer-events:none;text-shadow:0 1px 2px rgb(0 0 0/.85),0 0 14px rgb(0 0 0/.55)}
+#who{display:block;font-size:.86rem;font-weight:600;letter-spacing:.02em;min-height:1.3em}
+#line{display:block;max-width:46ch;margin:0 auto;font-size:clamp(1.06rem,.8rem + .85vw,1.6rem);line-height:1.36;text-wrap:balance}
+[data-who=n] #line{font-style:italic;color:#eef3f1}
+[data-who=s] #who{color:var(--su)}[data-who=y] #who{color:var(--lu)}[data-who=l] #who{color:var(--lo)}
+#intro{position:absolute;inset:0;z-index:4;display:grid;align-content:end;justify-items:start;gap:14px;padding:clamp(22px,6vw,80px);background:linear-gradient(75deg,rgb(10 17 16/.86),rgb(10 17 16/.35) 55%,transparent)}
+h1{font-size:clamp(2rem,1.1rem + 4vw,4.4rem);line-height:1.02;font-weight:700;letter-spacing:-.02em;max-width:11ch;text-wrap:balance}
+#state{color:#cfdbd6;max-width:44ch}
+button{font:inherit;color:inherit;background:none;border:0;min-width:44px;min-height:44px;border-radius:8px;cursor:pointer}
+button:hover{background:rgb(255 255 255/.09)}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+#start{background:var(--jade);color:#0c1a15;font-weight:650;padding:0 26px;font-size:1.06rem}
+#start:hover{background:#a9e2ca}#start:disabled{background:#51625c;color:#c9d3cf;cursor:default}
+footer{position:relative;z-index:5;display:flex;align-items:center;gap:4px;padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
+footer svg{width:22px;height:22px;fill:currentColor;display:block;margin:auto}
+#play .b{display:none}#play[data-on="1"] .a{display:none}#play[data-on="1"] .b{display:block}
+#bar{flex:1 1 auto;min-width:40px;height:44px;appearance:none;background:none;cursor:pointer;--p:0%}
+#bar::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--jade) var(--p),#46544f var(--p))}
+#bar::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--jade) var(--p),#46544f var(--p))}
+#bar::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--text)}
+#bar::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--text)}
+#time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:.86rem;padding:0 8px;white-space:nowrap}
+#menu{display:flex;align-items:center;gap:8px;padding:0 12px;white-space:nowrap}
+#menu svg{margin:0}
+#list{position:absolute;right:10px;bottom:calc(100% + 8px);list-style:none;padding:6px;/* not fully opaque: Chromium otherwise leaves the canvas unpainted above a scrolling list */background:rgb(23 30 28/.985);border:1px solid var(--line);border-radius:12px;width:min(340px,calc(100vw - 20px));max-height:calc(100dvh - 76px);overflow:auto;box-shadow:0 14px 40px rgb(0 0 0/.5)}
+#list button{width:100%;display:flex;justify-content:space-between;gap:16px;align-items:center;text-align:left;padding:8px 12px}
+#list span:last-child{color:var(--dim);font-variant-numeric:tabular-nums;font-size:.86rem}
+#list [aria-current=true]{background:rgb(142 211 182/.16);color:#c9f0df}
+@media (max-width:760px){#scene{display:none}#time{font-size:.78rem;padding:0 4px}footer{gap:0}}
+@media (max-width:760px) and (orientation:portrait){main{grid-template-rows:minmax(0,1fr) 11.5rem}#sub{position:static;align-self:center;padding:0 18px;text-shadow:none}#line{font-size:1.08rem}#stage::after{background:none}#intro{padding:22px;background:linear-gradient(0deg,rgb(10 17 16/.92),rgb(10 17 16/.3) 70%,transparent)}}
+@media (max-width:430px){#time{display:none}}
+@media (prefers-reduced-motion:no-preference){#start,button{transition:background-color .15s}}
+</style>
+</head>
+<body>
+<main>
+<div id="stage"><canvas id="c" aria-label="Трёхмерная анимация главы"></canvas><div id="shade"></div></div>
+<p id="sub" data-who=""><span id="who"></span><span id="line"></span></p>
+<section id="intro">
+<h1>На высоте тысячи чжанов</h1>
+<p id="state" role="status">Собираю горы, одежду и облака…</p>
+<button id="start" type="button" disabled>Смотреть</button>
+</section>
+</main>
+<footer>
+<button id="prev" type="button" aria-label="Предыдущая сцена"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9.5 12z"/></svg></button>
+<button id="play" type="button" aria-label="Смотреть"><svg class="a" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button>
+<button id="next" type="button" aria-label="Следующая сцена"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5v14l9.500-7z"/></svg></button>
+<input id="bar" type="range" min="0" max="1" step="0.1" value="0" aria-label="Время">
+<span id="time"></span>
+<button id="menu" type="button" aria-expanded="false" aria-controls="list" aria-label="Сцены"><span id="scene"></span><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
+<button id="full" type="button" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+<ol id="list" hidden></ol>
+</footer>
+<script>addEventListener('error',e=>{if(document.body.classList.contains('ready'))return;document.getElementById('state').textContent='Не удалось запустить 3D: браузеру нужен WebGL 2. Попробуйте другой браузер или включите аппаратное ускорение.'},true)</script>
+<script src="three.min.js"></script>
+<script src="people.js"></script>
+<script src="tex.js"></script>
+<script src="actors.js"></script>
+<script src="world.js"></script>
+<script src="stage.js"></script>
+<script src="film.js"></script>
+</body>
+</html>

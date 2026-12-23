@@ -1,5 +1,5 @@
 # 478 face landmarks measured the same way on photos and on our renders. Run on the example photos it writes model_face.npy: averages of several
-# faces, one per character, never a single person. Needs mediapipe, libegl1 and face_landmarker.task in dl/mp.
+# faces, one per character (Su Chen, Lu Yang, elder Luo, He Yuqing), never a single person. Needs mediapipe, libegl1 and face_landmarker.task in dl/mp.
 #   python average.py 1.jpg ... 7.jpg
 import numpy as np,mediapipe as mp
 from mediapipe.tasks.python import vision,BaseOptions
@@ -44,5 +44,6 @@ if __name__=='__main__':
     import sys; S={}
     for i,n in enumerate(sys.argv[1:],1): im=Image.open(n).convert('RGB'); s=1200/max(im.size); S[i]=detect(im.resize((int(im.width*s),int(im.height*s)),3))
     setup(S[6]); S={k:symmetric(v) for k,v in S.items()}                    # photo 6 is the straightest
-    TG=[ideal(mean({1:.7,2:1,3:1,4:.2,6:.35,7:.2}),1.10,.004,.060,1.06,.010,.95),ideal(mean({1:1.1,2:1,3:1}),1.07,.004,.045,1.05,.012,.90),ideal(mean({1:1.3,2:.8,3:.8}),1.02,.003,.02,1.,.0,.95)]
+    TG=[ideal(mean({1:.7,2:1,3:1,4:.2,6:.35,7:.2}),1.10,.004,.060,1.06,.010,.95),ideal(mean({1:1.1,2:1,3:1}),1.07,.004,.045,1.05,.012,.90),ideal(mean({1:1.3,2:.8,3:.8}),1.02,.003,.02,1.,.0,.95),
+     ideal(mean({4:1,5:.6,6:1,7:.8,2:.3}),1.17,.004,.085,1.06,.004,.90)]
     np.save('model_face.npy',np.float32(TG))

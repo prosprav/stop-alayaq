@@ -18,6 +18,6 @@ def shot(V,head,eye,ay,w=420,h=560,span=2.35):
     n=(N[f[t[k]]]*b[...,None]).sum(1); n/=np.linalg.norm(n,axis=1,keepdims=True); uv=(uvh[t[k]]*b[...,None]).sum(1); isE=t[k]>=len(tv); col=np.where(isE[:,None],tex(eye,uv),tex(head,uv))
     L=np.array([.55,.55,.65]); L/=np.linalg.norm(L); g=np.clip((n@L+.35)/1.35,0,1)*.75+.36*(.5+.5*n[:,1])+.12; out[k]=np.clip(col*g[:,None]*1.08,0,255); return np.uint8(out.reshape(h,w,3))
 def sheet(vs,cs,name='z.png',views=(0,.6,1.5)):
-    H=[cv2.imread(f'out/{n}.jpg') for n in('headSu','headLu','headLo')]; e=[cv2.imread(f'out/{n}.jpg') for n in('eye','eye','eyeO')]
+    H=[cv2.imread(f'out/{n}.jpg') for n in('headSu','headLu','headLo','headHe')]; e=[cv2.imread(f'out/{n}.jpg') for n in('eye','eye','eyeO','eyeH')]
     from concurrent.futures import ThreadPoolExecutor
     cv2.imwrite(name,np.hstack([np.vstack([shot(V,H[c],e[c],a) for a in views]) for V,c in zip(vs,cs)]))

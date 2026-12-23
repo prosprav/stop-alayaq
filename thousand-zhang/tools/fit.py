@@ -13,7 +13,7 @@ POOL=[(n,hi,p) for a,hi,p in _POOL for n in a.split() if 'cheek-volume' not in n
  ('eyes/*-eye-epicanthus-out',.8,1),('eyes/*-eye-epicanthus-in',.8,1),('eyes/*-eye-push1-in',.6,1.5),('eyes/*-eye-push2-in',.6,1.5),('eyes/*-eye-eyefold-down',.7,1.5),('eyes/*-eye-eyefold-up',.5,1.5),('head/head-rectangular',.6,1),('head/head-square',.6,1),('head/head-diamond',.6,1),('head/head-angle-in',.4,1),('head/head-angle-out',.4,1),('forehead/forehead-temple-in',.6,1),('forehead/forehead-temple-out',.6,1),
  ('eyebrows/eyebrows-trans-vert-less',.6,1),('eyebrows/eyebrows-trans-depth-more',.6,1)]
 D_=[T(n.replace('*','l'))+T(n.replace('*','r')) if '*' in n else T(n) for n,_,_ in POOL]; HI=np.array([h for _,h,_ in POOL]); PR=np.array([p for _,_,p in POOL])
-IMG=[cv2.imread(f'out/{n}.jpg') for n in('headSu','headLu','headLo')]; EYE=[cv2.imread(f'out/{n}.jpg') for n in('eye','eye','eyeO')]
+IMG=[cv2.imread(f'out/{n}.jpg') for n in('headSu','headLu','headLo','headHe')]; EYE=[cv2.imread(f'out/{n}.jpg') for n in('eye','eye','eyeO','eyeH')]
 w_,h_,SP=700,930,2.35
 def look(V,c): return shot(V,IMG[c],EYE[c],0.,w_,h_,SP)[...,::-1]
 def pins(V,P):
@@ -24,7 +24,7 @@ def pins(V,P):
     for i in out:                                                          # silhouette points just off the mesh: nearest outline vertex
         j=np.argmin(((V[VI][:,:2]-[x[i],y[i]])**2).sum(1)); F_[i]=VI[j]; b[i]=[1,0,0]
     return F_,b
-SIZE=[1.31,1.34,1.34]; PROF=[dict(tip=.135,ls=.035,li=.022,pog=-.03,nas=.045),dict(tip=.145,ls=.040,li=.028,pog=-.02,nas=.055),dict(tip=.155,ls=.045,li=.030,pog=-.04,nas=.060)]
+SIZE=[1.31,1.34,1.34,1.25]; PROF=[dict(tip=.135,ls=.035,li=.022,pog=-.03,nas=.045),dict(tip=.145,ls=.040,li=.028,pog=-.02,nas=.055),dict(tip=.155,ls=.045,li=.030,pog=-.04,nas=.060),dict(tip=.130,ls=.030,li=.018,pog=-.05,nas=.040)]
 def profile(V,c,M0_,n):
     """side view, dm: nose tip in front of its base, lips behind the nose-chin line, chin under the brow, bridge height over the eye corner"""
     M=marks(V,258,(78,379)); y=lambda k:M[k][1]@V[M[k][0],1]; z=lambda k:np.r_[[M[k][1]@d[M[k][0],2] for d in D_],0,0,0,0,M[k][1]@M0_[M[k][0],2]]; p=PROF[c]; R=[]
@@ -53,4 +53,4 @@ if __name__=='__main__':
     H=heads(raw=True); vs=[]; out={}
     for c,k in enumerate(H):
         w,V,res,sc=solve(H[k],c,.10); vs.append(V); out[k]={POOL[i][0]:round(float(w[i]),3) for i in range(len(w)) if w[i]>.015}; print(k,res,'mm'); print('   brow',browline(V,c,sc)); assert res[-1]<1,k
-    json.dump(out,open('faces.json','w'),indent=0); sheet(vs,[0,1,2])
+    json.dump(out,open('faces.json','w'),indent=0); sheet(vs,[0,1,2,3])

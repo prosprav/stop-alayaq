@@ -27,6 +27,11 @@ def macro(ages,muscle,weight,height,prop):
                 if height: V+=w*abs(height)*T(f'macrodetails/height/male-{ag}-{mu}-{we}-{"max" if height>0 else "min"}height')
                 if prop: V+=w*abs(prop)*T(f'macrodetails/proportions/male-{ag}-{mu}-{we}-{"ideal" if prop>0 else "uncommon"}proportions')
     return V
+def woman(weight,height,prop,mix):
+    """grown woman; weight below average, height and proportions above it, share of the second ancestry"""
+    V=V0+(1-mix)*T('macrodetails/asian-female-young')+mix*T('macrodetails/caucasian-female-young')
+    for we,w in(('averageweight',1-weight),('minweight',weight)): V=V+w*(T(f'macrodetails/universal-female-young-averagemuscle-{we}')+height*T(f'macrodetails/height/female-young-averagemuscle-{we}-maxheight')+prop*T(f'macrodetails/proportions/female-young-averagemuscle-{we}-idealproportions'))
+    return V
 def two(n,w): return w*(T(n.replace('*','l'))+T(n.replace('*','r')))
 def mixrace(V,ages,c):
     for ag,wa in ages.items(): V=V+wa*c*(T(f'macrodetails/caucasian-male-{ag}')-T(f'macrodetails/asian-male-{ag}'))
@@ -47,8 +52,10 @@ def bodies():
     V=macro({'old':.8,'young':.2},-.4,-.55,.1,.7)
     V+=.5*T('head/head-rectangular')+two('cheek/*-cheek-volume-deflate',.7)+two('cheek/*-cheek-bones-out',.5)+.4*T('nose/nose-hump-morehump')+.25*T('head/head-age-more')
     out['lo']=V
+    out['he']=woman(.55,HE_H,.6,.2)
     for k,w in(('su',.45),('lu',.35),('lo',.45)): out[k]=out[k]+w*T('torso/torso-scale-horiz-decr')+.35*T('head/head-scale-horiz-less')
     return out
+HE_H=.22                                                                  # about 168 cm
 def blend(ages,mix,fem,mus,wt):
     """undistorted face from the population averages: ages, share of the second ancestry, share of feminine softness, muscle and weight below average"""
     V=mixrace(macro(ages,-mus,-wt,.12,.9),ages,mix)
@@ -61,8 +68,9 @@ def heads(raw=False):
     ears=dict(ears__ear_wing_in=.7,ears__ear_size_small=.35)
     out=dict(su=add(blend({'young':.88,'child':.12},.35,.25,.2,.5),**ears),
      lu=add(blend({'young':.98,'child':.02},.55,.08,.1,.6),nose__nose_greek_moregreek=.25,**ears),
-     lo=add(blend({'old':.62,'young':.38},.45,0,.3,.55),head__head_age_more=.25,eyes__eye_bag_max=.3,mouth__mouth_laugh_lines_in=.4,ears__ear_lobe_max=.5,ears__ear_wing_in=.5))
-    for k,(o,d,i) in dict(su=(.25,.55,.1),lu=(.45,.80,.2),lo=(.35,.35,0)).items(): out[k]=out[k]+two('cheek/*-cheek-bones-out',o)+two('cheek/*-cheek-volume-deflate',d)+two('cheek/*-cheek-inner-deflate',i)
+     lo=add(blend({'old':.62,'young':.38},.45,0,.3,.55),head__head_age_more=.25,eyes__eye_bag_max=.3,mouth__mouth_laugh_lines_in=.4,ears__ear_lobe_max=.5,ears__ear_wing_in=.5),
+     he=add(woman(.45,HE_H,.6,.30),**ears))
+    for k,(o,d,i) in dict(su=(.25,.55,.1),lu=(.45,.80,.2),lo=(.35,.35,0),he=(.15,.25,.05)).items(): out[k]=out[k]+two('cheek/*-cheek-bones-out',o)+two('cheek/*-cheek-volume-deflate',d)+two('cheek/*-cheek-inner-deflate',i)
     if raw: return out
     for k,w in json.load(open('faces.json')).items(): out[k]=out[k]+sum(two(n,a) if '*' in n else a*T(n) for n,a in w.items())       # written by fit.py
     return out

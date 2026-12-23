@@ -1,13 +1,13 @@
 # Rebuilds ../people.js (bodies, clothes, rig, hair guides). Work folder: this script with its neighbours, npm makehuman-data@0.0.2 unpacked
 # into ./mh and npm ara3d-data@1.4.0 (CC0 skins) into ./dl/ara. Needs numpy scipy pillow trimesh embreex rtree opencv-python-headless.
-#   python build.py; python tex.py; python face.py   -> out/people.js, out/tex.js, out/face.js, copied next to index.html
+#   python build.py; python tex.py; python face.py   -> out/people.js, out/tex.js, out/face.js, out/heyuqing-data.js (He Yuqing, not in the film), copied next to index.html
 # Head shapes: python fit.py -> faces.json, read by mhlib.heads() (average.py makes its target from example photos)
 import json,base64,io,numpy as np
 from scipy.spatial import cKDTree
 from PIL import Image,ImageFilter,ImageDraw
 from mhlib import *
 rng=np.random.default_rng(7)
-C=chars(); CH=['su','lu','lo']; REF=C['lu']
+C=chars(); CH=['su','lu','lo','he']; REF=C['lu']
 J=RIG['joints']; RB=RIG['bones']
 def jp(V,b,e='head'): return V[J[RB[b][e]]].mean(0)
 # ---------- bones: keep the ones the animation drives, fold the rest into the nearest kept ancestor
@@ -75,7 +75,7 @@ def wknn(P,srcP,srcW,k=4):
 import os; os.makedirs('out',exist_ok=True)
 PARTS=[]
 def part(name,Ps,uv,W,t,**kw):
-    """Ps: list of 3 position arrays (dm); 4 strongest weights"""
+    """Ps: one position array per character (dm); 4 strongest weights; her=1: worn by He Yuqing only"""
     i4=np.argsort(-W,axis=1)[:,:4]; w4=np.take_along_axis(W,i4,1); w4/=np.maximum(w4.sum(1,keepdims=True),1e-9)
     PARTS.append(dict(name=name,P=Ps,uv=uv,si=i4,sw=w4,t=t,**kw)); print(name,len(uv),'v',len(t),'t')
 def from_quads(name,fr,Ps,W,uvsrc,mor=None):
@@ -99,7 +99,8 @@ VC=[o[:NV] for o in VS2]; MC={k:o[:NV] for k,o in MO2.items()}   # smoothed cont
 c=REF[bv].mean(1); ax=abs(c[:,0]); arm=W0[:,[i for b,i in BI.items() if b.startswith(('lowerarm','wrist','meta','finger'))]].sum(1)
 armq=arm[bv].mean(1); legR=W0[:,[BI['lowerleg01.R'],BI['lowerleg02.R']]].sum(1)[bv].mean(1)
 vis=((c[:,1]>5.7)&(ax<1.5))|((c[:,1]>4.65)&(ax<1.1)&(c[:,2]>.2))|(armq>.25)
-isH=HEADQ(UV[bq[:,6:10]]); HEADQ_=np.tile(isH&(REF[bv].mean(1)[:,2]>.6),4); v2=np.tile(vis,4); h2=np.tile(isH,4)[v2]; qv,qu=Q2[v2],UQ2[v2]; o=np.argsort(~h2,kind='stable'); qv,qu,h2=qv[o],qu[o],h2[o]
+isH=HEADQ(UV[bq[:,6:10]])&(ax<1.6);                                       # the left forearm's uv island reaches into the head's crop
+HEADQ_=np.tile(isH&(REF[bv].mean(1)[:,2]>.6),4); v2=np.tile(vis,4); h2=np.tile(isH,4)[v2]; qv,qu=Q2[v2],UQ2[v2]; o=np.argsort(~h2,kind='stable'); qv,qu,h2=qv[o],qu[o],h2[o]
 key=np.stack([qv.ravel(),qu.ravel(),np.repeat(h2,4)],1); u_,inv=np.unique(key,axis=0,return_inverse=True); sq=inv.reshape(-1,4)
 suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; st=np.concatenate([tri(sq[h2]),tri(sq[~h2])])
 # ---------- occlusion and thinness by ray casting: x = open sky seen, y = how thin the flesh is behind the point (ears, nostrils)
@@ -137,11 +138,11 @@ prox('teeth','teeth/Teeth_Base/Teeth_Base'); prox('tongue','tongue/tongue01/tong
 tq=quads('helper-tights')[:,1:5]; q,(P,W)=compact(tq,REF,W0); q,(P,W)=subdiv(q,P,W)
 sh=jp(REF,'upperarm01.L'); el=jp(REF,'lowerarm01.L'); ad=(el-sh)/np.linalg.norm(el-sh); alen=np.linalg.norm(el-sh)
 def arms(P): m=P*[1,1,1]; m=np.where(P[:,:1]<0,P*[-1,1,1],P); return ((m-sh)@ad)/alen
-def torso_shell(off,blouse,it):
+def torso_shell(off,blouse,it,rest=0):                                      # rest: how closely the cloth lies on surfaces facing up
     c=P[q].mean(1); s=arms(c); keepq=(c[:,1]>1.2)&((s<.50)|(abs(c[:,0])<1.6))&(c[:,1]<6.6)
     qq,(p,w)=compact(q[keepq],P,W); p=smooth(p,qq,it); n=normals(p,tri(qq))
     y=p[:,1]; b=np.exp(-((y-3.0)/.55)**2)*blouse+np.where(y<2.6,-.0,0)
-    arm_=np.clip((arms(p)-.02)/.25,0,1)*(abs(p[:,0])>1.5); p=p+n*((off+b)*(1-.45*arm_))[:,None]
+    arm_=np.clip((arms(p)-.02)/.25,0,1)*(abs(p[:,0])>1.5); p=p+n*((off+b)*(1-(.45+.4*rest)*arm_)*(1-rest*np.clip(n[:,1],0,1)))[:,None]
     return qq,smooth(p,qq,3),w
 def cyluv(p): return np.stack([np.arctan2(p[:,0],p[:,2])*1.6/ (2*np.pi)*6,p[:,1]],1)*.1
 def vline(x,s,x0,y0,k): return y0-(x0-s*x)*k   # edge that starts on side s and falls to the other side
@@ -156,6 +157,7 @@ for name,off,bl,it,x0,y0,k,back in [('robe',.22,.12,16,.80,6.05,1.85,6.15),('inn
     q2=cutV(qq,p,x0,y0,k,back)
     if name=='inner': cc=p[q2].mean(1); q2=q2[(cc[:,1]>4.2)&(abs(cc[:,0])<1.7)]
     q3,(p3,w3)=compact(q2,p,w); part(name,defT(p3),cyluv(p3),w3,tri(q3)); defs.append((full,x0,y0,k))
+    if name=='robe': RC=p3[q3].mean(1); ROBE=tri(q3)[np.tile(((RC[:,2]>-.2)&(abs(RC[:,0])<1.07))|(RC[:,1]<3.62),2)]              # what still shows of it under He Yuqing's mantle
 # ---------- crossed collar bands swept on the shell surface
 def catmull(G,n):
     G=np.array(G,float); g=np.vstack([2*G[0]-G[1],G,2*G[-1]-G[-2]]); out=[]
@@ -163,7 +165,7 @@ def catmull(G,n):
     for t in np.linspace(0,m-1e-6,n):
         i=int(t); f=t-i; a,b,c_,d=g[i:i+4]; out.append(.5*((2*b)+(-a+c_)*f+(2*a-5*b+4*c_-d)*f*f+(-a+3*b-3*c_+d)*f**3))
     return np.array(out)
-def band(name,shell,G,w,lift,n=90,m=9,taper=None):
+def band(name,shell,G,w,lift,n=90,m=9,taper=None,**kw):
     (sp,sn,sw)=shell; tree=cKDTree(sp)
     def proj(p,k=6):
         d,i=tree.query(p,k=k); ww=1/np.maximum(d,.03)**2; ww/=ww.sum(1,keepdims=True)
@@ -181,7 +183,7 @@ def band(name,shell,G,w,lift,n=90,m=9,taper=None):
     P_=np.stack(Ps,1).reshape(-1,3); g=lambda i,j:i*m+j; i,j=np.meshgrid(np.arange(n-1),np.arange(m-1),indexing='ij'); i=i.ravel();j=j.ravel()
     q_=np.stack([g(i,j),g(i+1,j),g(i+1,j+1),g(i,j+1)],1); t=tri(q_); nm=normals(P_,t)
     if (nm.reshape(n,m,3)[:,m//2]*nn).sum()<0: t=t[:,::-1]
-    part(name,defT(P_),np.stack(Us,1).reshape(-1,2),np.stack(Ws,1).reshape(-1,NB),t)
+    part(name,defT(P_),np.stack(Us,1).reshape(-1,2),np.stack(Ws,1).reshape(-1,NB),t,**kw)
 for nm,(shell,x0,y0,k),w,lift in [('collarIn',defs[1],.40,.06),('collar',defs[0],.52,.08)]:
     for s,l in((-1,lift),(1,lift+.07)):
         end=y0-(x0+(1.35 if nm=='collar' else .55))*k; ex=-s*(1.35 if nm=='collar' else .55)
@@ -189,6 +191,11 @@ for nm,(shell,x0,y0,k),w,lift in [('collarIn',defs[1],.40,.06),('collar',defs[0]
         fr=((.18,.4,.6,.8,1) if s>0 else (.1,.2,.3,.38,.46)) if nm=='collar' else (.08,.16,.24,.31,.37)
         G=[[0,y0+.15,-.75],[s*.45,y0+.17,-.55],[s*.78,y0+.1,-.12],[s*(x0-.0),y0-.22,.42]]+[[s*(x0-f*(x0+abs(ex))),(y0-.05)+f*(end-y0),1.2] for f in fr]
         band(nm+('R' if s<0 else 'L'),shell,G,w,l)
+        if nm=='collarIn': band('silk'+('R' if s<0 else 'L'),shell,G[:4]+[[s*(x0-f*(x0+abs(ex))),(y0-.05)+f*(end-y0),1.2] for f in(.10,.22,.34,.46,.60)],w+.06,l,her=1)   # He Yuqing's wider neckline: her silk collar closes in a full cross
+# ---------- He Yuqing's open mantle: shoulders and upper back as a skinned shell, the rest is simulated from its lower edge down
+qq,p,w=torso_shell(.30,.0,24,.5); full=(p,normals(p,tri(qq)),w); cc=p[qq].mean(1); x,y,z=cc.T; XO=.98; YL=3.55
+q2=qq[~(((z>-.2)&(abs(x)<XO))|((np.hypot(x/.98,(z-.05)/1.0)<1)&(y>6.0)))&(y>YL)]; q3,(p3,w3)=compact(q2,p,w); part('mantle',defT(p3),cyluv(p3),w3,tri(q3),her=1)
+for s in(-1,1): band('mantle'+('R' if s<0 else 'L'),full,[[0,6.42,-1.02],[s*.52,6.40,-.88],[s*.92,6.24,-.40],[s*1.02,6.0,.25],[s*1.0,5.55,.95],[s*XO,5.0,1.3],[s*XO,4.4,1.5],[s*XO,3.9,1.5],[s*XO,YL-.05,1.5]],.25,.045,her=1)
 # ---------- belt: support curve of the torso at the waist
 (sp,sn,sw)=defs[0][0]; rows=np.linspace(1.75,2.65,7); N=72; Ps=[];Us=[]
 th=np.linspace(0,2*np.pi,N+1)
@@ -245,25 +252,33 @@ part('leg',defB(np.array(nP)),np.stack([nu,nv],1),np.array(nW),t)
 floor=[C[k][skinV,1].min()-.18 for k in CH]
 JP=[[ (jp(C[k],b)-[0,floor[ci],0])*.1 for b in BONES] for ci,k in enumerate(CH)]
 TIP={b:[list((jp(C[k],b,'tail')-[0,floor[ci],0])*.1) for ci,k in enumerate(CH)] for b in ['head','foot.L','foot.R','finger3-3.L','finger3-3.R','finger2-3.R','finger2-3.L']}
-# ---------- write
-blob=bytearray(); man={'bones':BONES,'parent':PAR,'joints':[np.round(np.array(j),5).tolist() for j in JP],'tip':TIP,'morphs':list(MOR),'parts':{}}
+# ---------- write: the film's three into people.js, He Yuqing into he.json (face.py packs it with her textures)
+blob=bytearray(); H_=3; man={'bones':BONES,'parent':PAR,'joints':[np.round(np.array(j),5).tolist() for j in JP[:H_]],'tip':{b:v[:H_] for b,v in TIP.items()},'morphs':list(MOR),'parts':{}}
 def put(a):
     while len(blob)%4: blob.append(0)
     o=len(blob); blob.extend(a.tobytes()); return [o,a.size]
-for p in PARTS:
-    d={'n':len(p['uv'])}
-    d['pos']=[put(np.round((P-[0,floor[ci],0])*1000).astype(np.int16)) for ci,P in enumerate(p['P'])]  # 0.1 mm
+posn=lambda p,ci:put(np.round((p['P'][ci]-[0,floor[ci],0])*1000).astype(np.int16)); occ=lambda p,ci:put(np.uint8(np.clip(p['ao'][ci],0,1)*255)); hairs=lambda i:{k:put(v if k=='crown' else np.float32(v-[0,floor[i]/10,0])) for k,v in HAIR[i].items()}   # 0.1 mm; metres, feet at 0
+def shared(p,d):
     d['uv']=put(p['uv'].astype(np.float32)); d['si']=put(p['si'].astype(np.uint8)); d['sw']=put(np.round(p['sw']*255).astype(np.uint8)); d['idx']=put(p['t'].astype(np.uint16)); assert len(p['uv'])<65536
+for p in PARTS:
+    if p.get('her'): continue
+    d={'n':len(p['uv'])}
+    d['pos']=[posn(p,ci) for ci in range(H_)]; shared(p,d)
     if p.get('weld') is not None: d['weld']=put(p['weld'].astype(np.uint16))
     if p.get('nh'): d['nh']=p['nh']
-    if p.get('ao'): d['ao']=[put(np.uint8(np.clip(a,0,1)*255)) for a in p['ao']]
+    if p.get('ao'): d['ao']=[occ(p,ci) for ci in range(H_)]
     if p.get('mor'):
         d['mor']={}
         for k,m in p['mor'].items():
             nz=np.where(np.abs(m).max(1)>2e-3)[0]
             if len(nz): d['mor'][k]=[put(nz.astype(np.uint16)),put(np.round(m[nz]*1000).astype(np.int16))]
     man['parts'][p['name']]=d
-man['hair']=[{k:put(v if k=='crown' else np.float32(v-[0,floor[i]/10,0])) for k,v in h.items()} for i,h in enumerate(HAIR)]   # metres, feet at 0
-man['blob']=base64.b64encode(bytes(blob)).decode(); print('blob',len(blob))
+man['hair']=[hairs(i) for i in range(H_)]
+b64=lambda b:base64.b64encode(bytes(b)).decode(); man['blob']=b64(blob); print('blob',len(blob))
 open('out/people.js','w').write('window.PEOPLE='+json.dumps(man,separators=(',',':'))+';')
-json.dump({b:JP[1][i].tolist() if hasattr(JP[1][i],'tolist') else list(JP[1][i]) for i,b in enumerate(BONES)},open('lu_joints.json','w'))
+blob=bytearray(); he=dict(joints=np.round(np.array(JP[H_]),5).tolist(),tip={b:v[H_] for b,v in TIP.items()},pos={},ao={},parts={})
+for p in PARTS:
+    if p.get('her'): d={'n':len(p['uv']),'pos':[0]*H_+[posn(p,H_)]}; shared(p,d); he['parts'][p['name']]=d; continue
+    he['pos'][p['name']]=posn(p,H_)
+    if p.get('ao'): he['ao'][p['name']]=occ(p,H_)
+he['robe']=put(ROBE.astype(np.uint16)); he['hair']=hairs(H_); he['blob']=b64(blob); json.dump(he,open('out/he.json','w'),separators=(',',':')); print('he',len(blob))

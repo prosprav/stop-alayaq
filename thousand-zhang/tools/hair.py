@@ -8,8 +8,8 @@ hcr=uv2crop(HEAD['uv']); hq=HEAD['q']; hi=np.unique(hq); assert len(hi)==len(hcr
 def inside(p,poly):
     import cv2; return np.array([cv2.pointPolygonTest(np.float32(poly).reshape(-1,1,2),(float(x),float(y)),True) for x,y in p])
 def sph(a,e): return np.stack([np.sin(a)*np.cos(e),np.sin(e),np.cos(a)*np.cos(e)],-1)
-KN=[(62,.0),(56,.0),(64,.0)]                                               # elevation of the tie behind the crown, per character
-for ch in range(3):
+KN=[(62,.0),(56,.0),(64,.0),(46,.0)]                                               # elevation of the tie behind the crown, per character
+for ch in range(4):
     P=SKIN[ch]; ey=jp(VS[ch],'eye.L'); hc=np.array([0,ey[1]+.25,.42]); d_=np.full(len(P),-99.); d_[hi]=inside(hcr,scalp(ch))
     fq=hq[(d_[hq]>-10).any(1)]; m_=trimesh.Trimesh(P,tri(fq),process=False); R=RayMeshIntersector(m_)
     full=trimesh.Trimesh(P,tri(hq),process=False)
@@ -21,7 +21,7 @@ for ch in range(3):
     t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; n_=np.linspace(0,t[-1],400); B=at(np.stack([np.interp(n_,t,L[:,k]) for k in(0,1)],1)); B=B[~np.isnan(B[:,0])]
     D=B-hc; D/=np.linalg.norm(D,axis=1,keepdims=True)
     if ch!=1:
-        a0,e0=np.arctan2(D[-1,0],D[-1,2]),np.arcsin(D[-1,1]); s=np.linspace(0,1,90)[1:]; D=np.concatenate([D,sph(a0+(np.pi-a0)*s,e0+(np.radians([4,0,6][ch])-e0)*s**.8)])
+        a0,e0=np.arctan2(D[-1,0],D[-1,2]),np.arcsin(D[-1,1]); s=np.linspace(0,1,90)[1:]; D=np.concatenate([D,sph(a0+(np.pi-a0)*s,e0+(np.radians([4,0,6,2][ch])-e0)*s**.8)])
     D=np.concatenate([D,D[-2:0:-1]*[-1,1,1]]); D=np.vstack([D,D[:1]]); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(D,axis=0),axis=1))]
     uu=np.linspace(0,1,U+1); D0=np.stack([np.interp(uu*t[-1],t,D[:,k]) for k in range(3)],1)
     for _ in range(3): D0[:-1]=(np.roll(D0[:-1],1,0)+2*D0[:-1]+np.roll(D0[:-1],-1,0))/4; D0[-1]=D0[0]
@@ -38,7 +38,7 @@ for ch in range(3):
     sc=hc+DD*rr[...,None]; sc=trimesh.proximity.closest_point(m_,sc.reshape(-1,3))[0].reshape(sc.shape)          # onto the scalp itself, then smooth along and across
     for _ in range(4): sc[:,1:-1]=(sc[:,:-2]+2*sc[:,1:-1]+sc[:,2:])/4; sc[:-1]=(np.roll(sc[:-1],1,0)+2*sc[:-1]+np.roll(sc[:-1],-1,0))/4; sc[-1]=sc[0]
     gi=np.concatenate([sc[-2:-1],sc,sc[1:2]]); nn=np.cross(gi[2:]-gi[:-2],np.gradient(sc,axis=1)); nn/=np.maximum(np.linalg.norm(nn,axis=2,keepdims=True),1e-9); nn*=np.sign((nn*DD).sum(2,keepdims=True)); nn=nn+DD*.6; nn/=np.linalg.norm(nn,axis=2,keepdims=True)
-    comb=hn(uu)[:,None]-.5; lift=.012+.055*np.sin(np.pi*np.clip(fs*1.05,0,1))**.8*[1.15,.75,.85][ch]; puff=comb*.035*np.clip(fs*4,0,1)
+    comb=hn(uu)[:,None]-.5; lift=.012+.055*np.sin(np.pi*np.clip(fs*1.05,0,1))**.8*[1.15,.75,.85,1.45][ch]; puff=comb*.035*np.clip(fs*4,0,1)
     dome=np.clip((om[:,None]*(1-fs))/.24,0,1); lift_=lift[None]+puff+.10*(1-dome)**2
     cp=sc+nn*lift_[...,None]; capP.append(cp.reshape(-1,3));
     top=np.median(sc[:,-1],axis=0)+crown*.05; h=dict(top=np.float32(top/10),crown=np.float32(crown),hc=np.float32(hc/10))
@@ -59,7 +59,7 @@ for ch in range(3):
         g=np.zeros((2,nu,ng,3))
         for ly in(0,1):
             for i in range(nu):
-                es=np.radians(np.linspace([24,20,26][ch],-46,60)); e_=edge(es); a=e_+(2*np.pi-2*e_)*i/(nu-1); r=rad(sph(a,es)); ok=~np.isnan(r); assert ok.any(),(ch,i,np.degrees(e_[::12]),np.degrees(ea[::8]),np.degrees(aa[::8]),len(hp)); r=np.interp(es[::-1],es[ok][::-1],r[ok][::-1])[::-1]
+                es=np.radians(np.linspace([24,20,26,20][ch],-46,60)); e_=edge(es); a=e_+(2*np.pi-2*e_)*i/(nu-1); r=rad(sph(a,es)); ok=~np.isnan(r); assert ok.any(),(ch,i,np.degrees(e_[::12]),np.degrees(ea[::8]),np.degrees(aa[::8]),len(hp)); r=np.interp(es[::-1],es[ok][::-1],r[ok][::-1])[::-1]
                 p=hc+sph(a,es)*(r+np.interp(np.arange(60),[0,16,30,59],[-.03,.0,.035,.06])+(.045 if ly else 0)*np.clip(np.arange(60)/20,0,1))[:,None]; hr=np.hypot(p[:,0],p[:,2]-.1); m__=np.maximum.accumulate(hr); s_=(m__/hr)[:,None]; q=p.copy(); q[:,0]*=s_[:,0]; q[:,2]=.1+(p[:,2]-.1)*s_[:,0]
                 l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; x=np.arange(ng)*l[-1]/(ng-1); g[ly,i]=np.stack([np.interp(x,l,q[:,k]) for k in range(3)],1)
         h['back']=np.float32(g/10)
@@ -70,10 +70,11 @@ for ch in range(3):
     for sgn in(1,-1):
         for i in range(3): tem.append(lay([(506-7*i,330+16*i),(494-6*i,372+12*i),(484-5*i,424+6*i),(486-5*i,474),(496-5*i,520)],.012,.05+.012*i,sgn))
     h['tem']=np.float32(np.array([np.stack([np.interp(np.linspace(0,1,12),np.linspace(0,1,len(q)),q[:,k]) for k in range(3)],1) for q in tem])/10)
-    if ch<2:                                                               # loose strands over the forehead: parted curtain for Su, a few uneven wisps for Lu; (side, start and end distance from the mid-line, height of the tip) in crop px
+    if ch!=2:                                                              # loose strands over the forehead: parted curtain for Su, a few uneven wisps for Lu; (side, start and end distance from the mid-line, height of the tip) in crop px
         fr=[]; hx=np.array([p[0] for p in HL[:9]][::-1],float); hy=np.array([p[1] for p in HL[:9]][::-1],float)
         for i,(sgn,s0,e,ye) in enumerate([[(1,4,96,372),(1,7,118,436),(1,13,134,505),(1,20,146,560),(1,30,150,470),(1,42,158,600),(-1,3,88,384),(-1,8,112,420),(-1,12,130,520),(-1,22,148,585),(-1,32,146,455),(-1,45,160,545)],
-            [(1,2,44,376),(1,8,70,392),(1,15,96,418),(1,26,128,500),(1,38,148,560),(-1,5,74,372),(-1,14,108,404),(-1,28,138,520)]][ch]):
+            [(1,2,44,376),(1,8,70,392),(1,15,96,418),(1,26,128,500),(1,38,148,560),(-1,5,74,372),(-1,14,108,404),(-1,28,138,520)],[],
+            [(1,24,176,590),(1,33,181,620),(1,43,186,650),(1,54,190,674),(-1,7,128,530),(-1,13,140,565),(-1,20,150,592),(-1,28,158,618),(-1,37,165,645),(-1,47,170,668)]][ch]):
             t=np.linspace(0,1,9); xs=702-(s0+(e-s0)*(1-(1-t)**1.9)); y0=np.interp(xs[0],hx,hy)-16; fr.append(lay(np.stack([xs,y0+(ye-y0)*t**1.15],1),.02,.045+.006*(i%4),sgn))
         h['fore']=np.float32(np.array([np.stack([np.interp(np.linspace(0,1,12),np.linspace(0,1,len(q)),q[:,k]) for k in range(3)],1) for q in fr])/10)
     if ch==2:                                                              # beard roots over the chin, moustache along the upper lip

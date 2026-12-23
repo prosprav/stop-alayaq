@@ -102,7 +102,8 @@ vis=((c[:,1]>5.7)&(ax<1.5))|((c[:,1]>4.65)&(ax<1.1)&(c[:,2]>.2))|(armq>.25)
 isH=HEADQ(UV[bq[:,6:10]])&(ax<1.6);                                       # the left forearm's uv island reaches into the head's crop
 HEADQ_=np.tile(isH&(REF[bv].mean(1)[:,2]>.6),4); v2=np.tile(vis,4); h2=np.tile(isH,4)[v2]; qv,qu=Q2[v2],UQ2[v2]; o=np.argsort(~h2,kind='stable'); qv,qu,h2=qv[o],qu[o],h2[o]
 key=np.stack([qv.ravel(),qu.ravel(),np.repeat(h2,4)],1); u_,inv=np.unique(key,axis=0,return_inverse=True); sq=inv.reshape(-1,4)
-suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; st=np.concatenate([tri(sq[h2]),tri(sq[~h2])])
+suv=UV2[u_[:,1]].copy(); hm=u_[:,2]==1; suv[hm]=hu(suv[hm]); SKIN=[V_[u_[:,0]] for V_ in VS2]; c=SKIN[1][sq].mean(1); k_=(c[:,1]<5.3)|(c[:,1]>6.6)|(abs(c[:,0])<np.where(c[:,2]<-.2,.5,.92))|(abs(c[:,0])>1.9); sq,h2=sq[k_],h2[k_]   # the shoulders are always covered
+st=np.concatenate([tri(sq[h2]),tri(sq[~h2])])
 # ---------- occlusion and thinness by ray casting: x = open sky seen, y = how thin the flesh is behind the point (ears, nostrils)
 import trimesh
 from trimesh.ray.ray_pyembree import RayMeshIntersector
@@ -138,12 +139,21 @@ prox('teeth','teeth/Teeth_Base/Teeth_Base'); prox('tongue','tongue/tongue01/tong
 tq=quads('helper-tights')[:,1:5]; q,(P,W)=compact(tq,REF,W0); q,(P,W)=subdiv(q,P,W)
 sh=jp(REF,'upperarm01.L'); el=jp(REF,'lowerarm01.L'); ad=(el-sh)/np.linalg.norm(el-sh); alen=np.linalg.norm(el-sh)
 def arms(P): m=P*[1,1,1]; m=np.where(P[:,:1]<0,P*[-1,1,1],P); return ((m-sh)@ad)/alen
+ARM={g:[i for i,b in enumerate(BONES) if b.endswith('.'+t) and any(k in b for k in('arm','wrist','finger','metacarpal'))] for g,t in((1,'L'),(-1,'R'))}
+def hang(p,w,back=False):                                                   # the shell with the arms down (or back to the rest pose): people mostly stand so
+    a=np.arctan2(ad[1],ad[0])+np.pi/2-.16; c,s_=np.cos(a),np.sin(a); R=np.array([[c,s_,0],[-s_,c,0],[0,0,1]]); p=p.copy()
+    for g in ARM:
+        S=np.diag([g,1,1]); M=np.eye(3)+w[:,ARM[g]].sum(1)[:,None,None]*(S@R@S-np.eye(3)); o=sh*[g,1,1]
+        p=(np.linalg.solve(M,(p-o)[...,None])[...,0] if back else np.einsum('nij,nj->ni',M,p-o))+o
+    return p
 def torso_shell(off,blouse,it,rest=0):                                      # rest: how closely the cloth lies on surfaces facing up
     c=P[q].mean(1); s=arms(c); keepq=(c[:,1]>1.2)&((s<.50)|(abs(c[:,0])<1.6))&(c[:,1]<6.6)
-    qq,(p,w)=compact(q[keepq],P,W); p=smooth(p,qq,it); n=normals(p,tri(qq))
+    qq,(p,w)=compact(q[keepq],P,W); w=smooth(w,qq,6); w/=w.sum(1,keepdims=True); a_=arms(p); p=hang(smooth(p,qq,it),w)
+    d=np.linalg.norm(np.abs(p*[1,0,0])+p*[0,1,1]-sh,axis=1); m=np.clip((2.3-d)/1.3,0,1)[:,None]; p=p+(smooth(p,qq,70)-p)*m*m*(3-2*m)   # a soft slope instead of the ball of the shoulder
+    n=normals(p,tri(qq))
     y=p[:,1]; b=np.exp(-((y-3.0)/.55)**2)*blouse+np.where(y<2.6,-.0,0)
-    arm_=np.clip((arms(p)-.02)/.25,0,1)*(abs(p[:,0])>1.5); p=p+n*((off+b)*(1-(.45+.4*rest)*arm_)*(1-rest*np.clip(n[:,1],0,1)))[:,None]
-    return qq,smooth(p,qq,3),w
+    arm_=np.clip((a_-.02)/.25,0,1)*(abs(p[:,0])>1.4); p=p+n*((off+b)*(1-(.45+.4*rest)*arm_)*(1-rest*np.clip(n[:,1],0,1)))[:,None]
+    return qq,hang(smooth(p,qq,3),w,True),w
 def cyluv(p): return np.stack([np.arctan2(p[:,0],p[:,2])*1.6/ (2*np.pi)*6,p[:,1]],1)*.1
 def vline(x,s,x0,y0,k): return y0-(x0-s*x)*k   # edge that starts on side s and falls to the other side
 def cutV(qq,p,x0,y0,k,back):
@@ -153,7 +163,7 @@ def cutV(qq,p,x0,y0,k,back):
     return qq[~((front&(abs(x)<x0))|neck)]
 defs=[]
 for name,off,bl,it,x0,y0,k,back in [('robe',.22,.12,16,.80,6.05,1.85,6.15),('inner',.13,0,6,.66,6.25,1.75,6.35)]:
-    qq,p,w=torso_shell(off,bl,it); full=(p,normals(p,tri(qq)),w)
+    qq,p,w=torso_shell(off,bl,it,.5 if name=='robe' else .75); full=(p,normals(p,tri(qq)),w)
     q2=cutV(qq,p,x0,y0,k,back)
     if name=='inner': cc=p[q2].mean(1); q2=q2[(cc[:,1]>4.2)&(abs(cc[:,0])<1.7)]
     q3,(p3,w3)=compact(q2,p,w); part(name,defT(p3),cyluv(p3),w3,tri(q3)); defs.append((full,x0,y0,k))

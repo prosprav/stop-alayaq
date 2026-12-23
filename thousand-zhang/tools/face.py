@@ -32,8 +32,8 @@ def brow(K,H,n,L,wd,seed):
             d=tg[i]*np.cos(ang)-nr[i]*np.sin(ang)*np.sign(nr[i][1]); l=L*r.uniform(.65,1.15)*np.interp(t,[0,.15,.8,1],[.7,1,1,.6]); m=np.linspace(0,1,7)[:,None]
             p=p0+d*l*m+tg[i]*(m**2)*l*.28; line(M,mirror(p) if s else p,wd*r.uniform(.8,1.2),wd*.2,r.uniform(.6,1))
     return M
-BR={0:([(728,386),(748,383),(774,379),(800,379),(828,390)],[3.4,5.2,5.4,3.8,.6]),1:([(726,386),(748,382),(776,376),(806,373),(836,383)],[3.2,5.2,5.6,3.8,.5]),2:([(727,376),(752,368),(780,365),(808,373),(836,394)],[4.5,7.0,7.5,6.5,3.0])}
 LIP=np.array([(657,561),(668,551),(680,541),(690,536.5),(702,540),(714,536.5),(724,541),(736,551),(747,561),(738,576),(724,589),(702,594),(680,589),(666,576)],float)
+LINER=np.array([(754,417.5),(757,413),(762,410),(768,408),(774,407.6),(780,408.4),(785,410.4),(789,413.4),(795,416.5)])            # visible edge of the upper lid
 def lipmask(): return G(poly(catmull(np.vstack([LIP,LIP[:1]]),120)),5)
 def curves(L): return [catmull(p,40) for p in L]
 # ---- wrinkles of the elder: (points, depth mm, width px)
@@ -84,6 +84,8 @@ def colour(c,h,B):
         for x,y,r_,k in[[(640,520,1.5,.75),(795,470,1.2,.55),(742,622,1.1,.5),(570,455,1.0,.5)],[(765,505,1.3,.7),(612,448,1.0,.45)]][c]: a=mixc(a,np.exp(-(((CX-x)**2+(CY-y)**2)/r_**2)**1.5)*k,(86,54,42))
     # painted modelling: eye sockets, sides of the nose, under the cheekbones, under the lower lip
     ct=.40*blob(38,388,16,16)+.30*blob(17,440,7,34)+.55*np.exp(-(((A-112)+(CY-520)*.35)/20)**2-((CY-520)/52)**2)+.40*blob(0,607,24,6)+.30*blob(150,500,26,70)+.30*blob(0,664,90,12); a*=1-np.clip(ct*[.13,.15,.10][c],0,.4)[...,None]*np.array([.72,1.0,1.04],np.float32); a*=1+(.05*blob(0,440,5,44)+.05*blob(86,456,26,12)+.03*blob(0,300,50,30))[...,None]
+    # upper lash line and the fold above it
+    M=np.zeros((AH,AW),np.float32); k=catmull(LINER,60); [line(M,q,7,5) for q in(k,mirror(k))]; a=mixc(a,np.clip(G(M,2.2)*1.15,0,1)*[.90,.92,.55][c],(30,20,18)); M*=0; k=catmull(LINER+[0,-7.5],60); [line(M,q,2,2) for q in(k,mirror(k))]; a=mixc(a,G(M,3)*[.9,.9,.6][c],(96,54,40))
     # brows: a faint shadow under single hairs
     hc=[(26,19,17),(17,14,14),(226,224,216)][c]; a=mixc(a,np.clip(G(B,7)*[.55,.62,.42][c],0,.60),[(70,48,40),(52,40,36),(196,184,170)][c]); a=mixc(a,np.clip(G(B,.6)*1.1,0,1)*[.80,.86,.85][c],hc)
     if c==2:                                                             # white bristle round the mouth and along the jaw, so beard and moustache grow out of the skin
@@ -112,7 +114,7 @@ def eye(name,inner,outer,arc):
     """sclera from the CC0 photo texture, iris painted: fibres, collarette, limbal ring"""
     a=cv2.cvtColor(cv2.imread(T_+'eyes_blackbrown.png'),cv2.COLOR_BGR2RGB).astype(np.float32); y,x=np.mgrid[0:1024,0:1024].astype(np.float32); r=np.random.default_rng(8); g=a.mean(-1,keepdims=True); a=np.clip((a-g)*1.0+g*.98+[2,-2,-4],0,215)
     for cx,cy in((722,304),(296,727)):
-        d=np.hypot(x-cx,y-cy)/118; t=np.arctan2(y-cy,x-cx); n=720; f1=G(r.standard_normal((1,n)),1.0)[0]; f2=G(r.standard_normal((1,n)),4)[0]; q=((t/(2*np.pi)+1)%1*n); fib=np.interp(q+3*np.sin(d*9),np.arange(n),f1,period=n)*1.6+np.interp(q,np.arange(n),f2,period=n)*2.6
+        d=np.hypot(x-cx,y-cy)/139; t=np.arctan2(y-cy,x-cx); n=720; f1=G(r.standard_normal((1,n)),1.0)[0]; f2=G(r.standard_normal((1,n)),4)[0]; q=((t/(2*np.pi)+1)%1*n); fib=np.interp(q+3*np.sin(d*9),np.arange(n),f1,period=n)*1.6+np.interp(q,np.arange(n),f2,period=n)*2.6
         col=np.array(outer,np.float32)+(np.array(inner,np.float32)-np.array(outer,np.float32))*np.clip(1.25-d*1.05+.10*fib,0,1)[...,None]; col*=(1+.17*fib*sm(.34,.6,d))[...,None]; col*=(1-.80*sm(.80,1.0,d))[...,None]; col*=(.82+.42*np.clip((y-cy)/118,-1,1)*sm(.3,.6,d))[...,None]; col*=sm(.335,.40,d+.004*fib)[...,None]; col+=np.array([5,4,4])
         if arc: col+=(np.array([150,152,150])-col)*(np.exp(-((d-.95)/.07)**2)*.45)[...,None]
         k=sm(1.045,.955,d+.006*fib)[...,None]; a=a+(col-a)*k; ve=sm(1.3,2.2,d)*sm(3,2,d); a*=1-(ve*.10)[...,None]*np.array([0,.8,.7],np.float32)
@@ -127,7 +129,7 @@ TONE=[[218,172,146],[224,185,163],[200,158,132]]
 if __name__=='__main__':
     from multiprocessing import Pool
     def job(c):
-        global rs; rs=np.random.default_rng(5+(c==2)); h=relief(c); K,H=BR[c]; B=brow(K,H,[900,950,620][c],[11,12,17][c],[1.25,1.3,1.6][c],70+c); a,S,lips=colour(c,h,B); save(['headSu','headLu','headLo'][c],a,86)
+        global rs; rs=np.random.default_rng(5+(c==2)); h=relief(c); K,H=BR[c]; B=brow(K,H,[1250,1350,620][c],[11,12,17][c],[1.3,1.35,1.6][c],70+c); a,S,lips=colour(c,h,B); save(['headSu','headLu','headLo'][c],a,86)
         if c!=1: save('headNO' if c==2 else 'headNY',cv2.resize(normalmap(h,B,S,lips,c),(2304,1536),interpolation=cv2.INTER_AREA),84)
         body(c); [lambda:eye('eye',(96,58,34),(38,22,16),0),lambda:None,lambda:eye('eyeO',(104,76,52),(50,36,28),1)][c]()
     with Pool(3) as p: p.map(job,[0,1,2])

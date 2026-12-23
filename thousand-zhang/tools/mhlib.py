@@ -8,7 +8,10 @@ NV=len(V0)
 _t=sorted(json.load(open('mh/package/src/json/targets/target-list.json'))['targets'])
 TN={n.replace('data/targets/','').replace('.target',''):i for i,n in enumerate(_t)}
 _T=np.memmap(B+'targets/targets.bin',dtype=np.int16,mode='r',shape=(len(_t),NV*3))
-def T(n): return np.array(_T[TN[n]],float).reshape(-1,3)*1e-3
+def T(n):
+    t=np.array(_T[TN[n]],float).reshape(-1,3)*1e-3
+    if n[:5]=='eyes/': t[np.abs(t).max(1)>1]=0                              # r-eye-bag-max ships broken: it throws the lash helpers 2 m away
+    return t
 def macro(ages,muscle,weight,height,prop):
     """ages {'young':w,..}; muscle/weight/height/prop in -1..1"""
     V=V0.copy()
@@ -46,21 +49,22 @@ def bodies():
     out['lo']=V
     for k,w in(('su',.45),('lu',.35),('lo',.45)): out[k]=out[k]+w*T('torso/torso-scale-horiz-decr')+.35*T('head/head-scale-horiz-less')
     return out
-def heads():
-    out={}
-    a={'young':.80,'child':.20}
-    V=mixrace(macro(a,-.3,-.6,.12,.8),a,.45)
-    out['su']=add(V,head__head_oval=.35,head__head_invertedtriangular=.35,head__head_scale_horiz_less=.90,chin__chin_triangle=.28,chin__chin_width_min=.05,chin__chin_prominent_more=.35,mouth__mouth_lowerlip_volume_deflate=.45,mouth__mouth_upperlip_volume_deflate=.35,mouth__mouth_lowerlip_height_min=.35,mouth__mouth_upperlip_height_min=.25,chin__chin_bones_out=.35,chin__chin_height_max=.15,chin__chin_jaw_drop_less=.25,nose__nose_scale_horiz_decr=.45,nose__nose_width2_min=.35,nose__nose_width3_min=.35,nose__nose_greek_moregreek=.18,nose__nose_point_up=.12,
-        eyes__eye_size_big=.70,eyes__eye_epicanthus_in=.10,eyes__eye_height2_min=.30,eyes__eye_corner1_up=.22,mouth__mouth_scale_horiz_decr=.15,mouth__mouth_cupidsbow_incr=.35,mouth__mouth_angles_up=.35,cheek__cheek_volume_deflate=.75,cheek__cheek_inner_deflate=.35,cheek__cheek_bones_out=.10,eyebrows__eyebrows_trans_vert_less=.20,ears__ear_wing_in=.7,ears__ear_size_small=.35,neck__neck_scale_horiz_less=.20,forehead__forehead_scale_vert_less=.35)
-    a={'young':.92,'child':.08}
-    V=mixrace(macro(a,-.2,-.8,.2,.9),a,.60)
-    out['lu']=add(V,head__head_oval=.35,head__head_invertedtriangular=.35,head__head_scale_horiz_less=.90,chin__chin_triangle=.20,chin__chin_width_min=.0,chin__chin_prominent_more=.40,nose__nose_scale_horiz_decr=.50,nose__nose_width2_min=.40,nose__nose_width3_min=.45,nose__nose_greek_moregreek=.45,nose__nose_point_width_less=.3,
-        eyes__eye_corner1_up=.45,eyes__eye_size_big=.55,eyes__eye_height2_min=.22,eyes__eye_epicanthus_in=.12,cheek__cheek_bones_out=.18,cheek__cheek_volume_deflate=.80,cheek__cheek_inner_deflate=.35,mouth__mouth_scale_horiz_decr=.12,mouth__mouth_upperlip_height_min=.30,mouth__mouth_lowerlip_height_min=.35,mouth__mouth_lowerlip_volume_deflate=.45,mouth__mouth_upperlip_volume_deflate=.35,chin__chin_bones_out=.40,chin__chin_height_max=.20,mouth__mouth_cupidsbow_incr=.3,eyebrows__eyebrows_trans_vert_less=.25,ears__ear_wing_in=.7,ears__ear_size_small=.25,neck__neck_scale_horiz_less=.15,forehead__forehead_scale_vert_less=.30)
-    a={'old':.85,'young':.15}
-    V=mixrace(macro(a,-.4,-.55,.1,.7),a,.40)
-    out['lo']=add(V,head__head_rectangular=.30,head__head_oval=.25,head__head_scale_horiz_less=.50,cheek__cheek_volume_deflate=.75,cheek__cheek_bones_out=.55,nose__nose_hump_morehump=.40,nose__nose_scale_horiz_decr=.25,nose__nose_point_down=.2,head__head_age_more=.45,eyes__eye_size_big=.30,eyes__eye_bag_max=.55,eyes__eye_corner1_down=.25,eyes__eye_eyefold_down=.3,
-        mouth__mouth_laugh_lines_in=.6,mouth__mouth_angles_up=.25,mouth__mouth_upperlip_height_min=.3,forehead__forehead_temple_in=.5,ears__ear_lobe_max=.5,ears__ear_wing_in=.4,neck__neck_scale_horiz_less=.35)
-    return out
+def blend(ages,mix,fem,mus,wt):
+    """undistorted face from the population averages: ages, share of the second ancestry, share of feminine softness, muscle and weight below average"""
+    V=mixrace(macro(ages,-mus,-wt,.12,.9),ages,mix)
+    for ag,w in ages.items():
+        V=V+w*fem*(T(f'macrodetails/asian-female-{ag}')-T(f'macrodetails/asian-male-{ag}'))
+        for m_,wm in(('averagemuscle',1-mus),('minmuscle',mus)):
+            for g,wg in(('averageweight',1-wt),('minweight',wt)): V=V+w*fem*wm*wg*(T(f'macrodetails/universal-female-{ag}-{m_}-{g}')-T(f'macrodetails/universal-male-{ag}-{m_}-{g}'))
+    return V
+def heads(raw=False):
+    ears=dict(ears__ear_wing_in=.7,ears__ear_size_small=.35)
+    out=dict(su=add(blend({'young':.88,'child':.12},.35,.25,.2,.5),**ears),
+     lu=add(blend({'young':.98,'child':.02},.55,.08,.1,.6),nose__nose_greek_moregreek=.25,**ears),
+     lo=add(blend({'old':.62,'young':.38},.45,0,.3,.55),head__head_age_more=.25,eyes__eye_bag_max=.3,mouth__mouth_laugh_lines_in=.4,ears__ear_lobe_max=.5,ears__ear_wing_in=.5))
+    if raw: return out
+    from golden import solve,STYLE,anchors
+    return {k:solve(V,*anchors(c),STYLE[k])[0] for c,(k,V) in enumerate(out.items())}
 def chars():
     """old bodies (all clothes and poses are fitted to them) with the new heads grafted on along the neck"""
     B_,H_=bodies(),heads(); o={}

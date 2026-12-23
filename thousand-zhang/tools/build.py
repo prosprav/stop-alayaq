@@ -130,6 +130,7 @@ def prox(name,p,keepf=None,ao=False):
     part(name,Ps,d['UV'][u[:,1]],W[u[:,0]],tri(q),mor={k:f(m)[u[:,0]] for k,m in MC.items()},**kw)
 corn=lambda d:(lambda u:(u[:,0]>.88)&(u[:,1]<.12))(d['UV'][d['F'][:,6:10]].mean(1))
 prox('eyes','eyes/HighPolyEyes/HighPolyEyes',lambda d:~corn(d),ao=True); prox('cornea','eyes/HighPolyEyes/HighPolyEyes',corn); prox('lashes','eyelashes/eyelashes02/eyelashes02',lambda d:((REF[d['ref']]*d['w'][...,None]).sum(1)+d['off'])[d['F'][:,1:5]].mean(1)[:,1]>jp(REF,'eye.L')[1])
+assert all(np.abs((V[proxy('eyelashes/eyelashes02/eyelashes02')['ref'][:,0]])[:,0]).max()<.8 for V in VC),'lashes left the face'
 prox('teeth','teeth/Teeth_Base/Teeth_Base'); prox('tongue','tongue/tongue01/tongue01')
 # ---------- robe torso from the tights helper
 tq=quads('helper-tights')[:,1:5]; q,(P,W)=compact(tq,REF,W0); q,(P,W)=subdiv(q,P,W)
